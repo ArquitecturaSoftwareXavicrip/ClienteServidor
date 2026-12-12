@@ -1,0 +1,40 @@
+<?php
+
+require_once __DIR__ . '/DatabaseTestCase.php';
+require_once __DIR__ . '/../controllers/ExerciseController.php';
+
+final class ExerciseCatalogTest extends DatabaseTestCase
+{
+    public function testLoadingTwiceDoesNotDuplicate(): void
+    {
+        $this->loadSql('exercises_seed.sql');
+        $this->assertSame(880, (int) $this->scalar('SELECT COUNT(*) FROM exercises'));
+    }
+
+    public function testSearchCombinesFilters(): void
+    {
+        [$found, $total] = (new Exercise())->search('', 'chest', 'dumbbell');
+        $this->assertGreaterThan(0, $total);
+        $this->assertLessThanOrEqual(Exercise::PER_PAGE, count($found));
+        foreach ($found as $exercise) {
+            $this->assertSame(['chest', 'dumbbell'], [$exercise['muscle'], $exercise['equipment']]);
+        }
+    }
+
+    public function testWildcardsAreLiteralText(): void
+    {
+        $this->assertSame(0, (new Exercise())->search('%%%')[1]);
+    }
+
+    public function testNameIsUniqueIgnoringCase(): void
+    {
+        $this->expectException(DomainException::class);
+        (new Exercise())->create('barbell squat', 'quadriceps', null, null);
+    }
+
+    public function testUnknownFiltersAreIgnored(): void
+    {
+        $filters = ExerciseController::readFilters(['q' => ['x'], 'muscle' => "x' OR 1=1", 'page' => '-3']);
+        $this->assertSame(['q' => '', 'muscle' => '', 'equipment' => '', 'page' => 1], $filters);
+    }
+}
