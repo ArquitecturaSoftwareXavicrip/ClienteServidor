@@ -35,7 +35,7 @@ require_once __DIR__ . '/../layouts/header.php';
         <input type="hidden" name="date" value="<?php echo htmlspecialchars($date); ?>">
         <table class="table">
             <thead>
-                <tr><th>Ejercicio</th><th>Series (vacío = no hecho)</th><th>Repeticiones</th><th>Peso (kg)</th></tr>
+                <tr><th>Ejercicio</th><th>Series (vacío = omitido)</th><th>Repeticiones</th><th>Peso (kg)</th></tr>
             </thead>
             <tbody>
                 <?php foreach ($planned as $exerciseId => $row): ?>
