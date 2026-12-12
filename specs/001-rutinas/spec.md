@@ -29,7 +29,7 @@ una lista. Los roles describen quién hace la tarea, no un control de acceso.
 ### US1 - Catálogo visual de ejercicios (P1)
 
 El catálogo llega precargado desde la librería
-[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (880 ejercicios, Unlicense).
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (880 ejercicios, Unlicense; 873 con dos fotos y 7 sin foto).
 El instructor busca por nombre y filtra por músculo y equipo, ve la foto de cada resultado y abre
 la ficha con sus dos fotos (posición inicial y final) y los pasos antes de usarlo. También puede agregar propios.
 
@@ -108,13 +108,12 @@ porcentaje.
 - **FR-006**: Cambiar una rutina no altera los registros ya guardados.
 - **FR-007**: Una rutina con asignaciones no se puede eliminar.
 - **FR-008**: Un registro equivocado se puede eliminar y volver a ingresar.
+- **FR-009**: Las rutinas ya creadas por la base conservan sus ejercicios al actualizar el
+  esquema (quedan en lunes y enlazados al catálogo).
 - **FR-010**: La carga toma datos de la librería. Los nombres y las instrucciones vienen en
   inglés y se muestran así.
 - **FR-011**: Las fotos no se copian al repositorio: el CLIENTE las pide a la URL pública de la
   librería, fijada a una versión concreta. Se necesita internet para verlas.
-- **FR-009**: Las rutinas ya creadas por la base conservan sus ejercicios al actualizar el
-  esquema (quedan en lunes y enlazados al catálogo).
-
 ## Requisitos no funcionales
 
 - **NFR-001 Cliente-Servidor**: toda regla se valida en el SERVIDOR; el CLIENTE solo presenta y
@@ -125,7 +124,7 @@ porcentaje.
   CSRF, y ningún secreto en el código.
 - **NFR-004 Pipeline**: el módulo no agrega hallazgos reales al pipeline DevSecOps; los falsos
   positivos se documentan.
-- **NFR-005 Pruebas**: cada regla de FR-001 a FR-009 tiene al menos una prueba automática.
+- **NFR-005 Pruebas**: cada regla de FR-001 a FR-009 y FR-011 tiene al menos una prueba automática.
 
 ## Entidades
 
