@@ -23,7 +23,8 @@ controllers/WorkoutController.php     registro, historial y progreso         (US
 models/{Exercise,Routine,Assignment,Workout}.php
 views/{exercises,routines,assignments,workouts}/
 database/data/exercises.json          copia de free-exercise-db (commit c8b21064)
-database/import_exercises.php         carga idempotente, se ejecuta en el SERVIDOR
+database/build_exercises_sql.php      genera exercises_seed.sql a partir del JSON
+database/exercises_seed.sql           carga idempotente del catálogo (generado y versionado)
 ```
 
 ## Modelo de datos
@@ -41,8 +42,12 @@ database/import_exercises.php         carga idempotente, se ejecuta en el SERVID
 
 1. **Cruce de fechas (FR-004)**: restricción `EXCLUDE` de PostgreSQL con `btree_gist`. Vale aunque
    dos peticiones lleguen a la vez; una comprobación solo en PHP no lo garantiza.
-2. **Datos del catálogo versionados** (1 MB): la carga es repetible y no depende de internet. Las
-   fotos sí se piden en línea (FR-011).
+2. **Carga del catálogo por SQL**: `exercises_seed.sql` se ejecuta después de `schema.sql`, como
+   segundo script de inicio en Docker y con `psql` en CI. Incluye la rutina de ejemplo, que así
+   encuentra sus ejercicios. Criterio: tras `down -v` y `up`, hay 880 ejercicios y la rutina de
+   ejemplo completa. Las fotos sí se piden en línea (FR-011).
+6. **Validación del esquema**: `CREATE EXTENSION IF NOT EXISTS btree_gist` va antes de las tablas, y
+   se prueba con `ON_ERROR_STOP=1`, porque el `psql` del pipeline no se detiene ante errores.
 3. **Migración (FR-009)**: `schema.sql` sigue siendo idempotente. Los nombres escritos a mano pasan
    al catálogo, quedan en lunes y se enlazan; luego se retiran `name` y `routines.member_id`. La
    asignación que hubiera en `member_id` se pierde: no tiene fechas y no hay datos reales.

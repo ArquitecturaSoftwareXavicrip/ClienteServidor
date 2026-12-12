@@ -10,7 +10,8 @@ Cada tarea: primero la prueba, luego el código, y un commit.
       conservar los ejercicios de la base (FR-009).
 
 ## US1 - Catálogo (P1)
-- [ ] T004 Datos, `import_exercises.php` y prueba de carga repetible (FR-010, FR-002).
+- [ ] T004 Datos, generador, `exercises_seed.sql`, montaje en `docker-compose.yml` y prueba de carga
+      repetible (FR-010, FR-002).
 - [ ] T005 Modelo: búsqueda paginada por nombre, músculo y equipo (US1.1).
 - [ ] T006 Controlador y vistas: lista con fotos, ficha, alta y baja (FR-001, FR-011, US1.2-5).
 
