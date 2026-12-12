@@ -9,6 +9,10 @@ require_once __DIR__ . '/../layouts/header.php';
 <h2><?php echo htmlspecialchars($exercise['name']); ?></h2>
 <p><?php echo htmlspecialchars(Exercise::MUSCLES[$exercise['muscle']] . ' · ' . (Exercise::EQUIPMENT[$exercise['equipment']] ?? 'Sin equipo indicado')); ?></p>
 
+<?php if ($exercise['original_name']): ?>
+    <p class="muted"><?php echo htmlspecialchars('En inglés: ' . $exercise['original_name']); ?></p>
+<?php endif; ?>
+
 <?php foreach ($errors as $error): ?>
     <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
 <?php endforeach; ?>

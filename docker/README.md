@@ -17,7 +17,8 @@ La primera vez se crean las tablas y se cargan 880 ejercicios y una rutina de ej
 existía una base anterior, bórrela antes con `down -v` (ver abajo).
 
 Abrir `http://localhost:8080`, o `http://IP_DE_ESTE_EQUIPO:8080` desde otro equipo de la misma red
-(en macOS: `ipconfig getifaddr en0`). Las fotos de los ejercicios necesitan internet.
+(en macOS: `ipconfig getifaddr en0`). Las fotos de los ejercicios necesitan internet. Los nombres están en español
+(`database/data/names_es.json`); las instrucciones, en inglés.
 
 ## Pruebas
 

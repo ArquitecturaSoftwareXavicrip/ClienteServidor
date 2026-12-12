@@ -108,8 +108,8 @@ porcentaje.
 - **FR-006**: Cambiar una rutina no altera los registros ya guardados.
 - **FR-007**: Una rutina con asignaciones no se puede eliminar.
 - **FR-008**: Un registro equivocado se puede eliminar y volver a ingresar.
-- **FR-010**: La carga toma datos de la librería. Los nombres y las instrucciones vienen en
-  inglés y se muestran así.
+- **FR-010**: La carga toma datos de la librería. Los nombres se muestran en español y se pueden
+  buscar en español (con o sin tildes) o en inglés. Las instrucciones quedan en inglés.
 - **FR-011**: Las fotos no se copian al repositorio: el CLIENTE las pide a la URL pública de la
   librería, fijada a una versión concreta. Se necesita internet para verlas.
 ## Requisitos no funcionales

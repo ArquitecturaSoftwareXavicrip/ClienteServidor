@@ -7,6 +7,9 @@
 
 $exercises = json_decode(file_get_contents(__DIR__ . '/data/exercises.json'), true, 512, JSON_THROW_ON_ERROR);
 
+// Nombres en español por id; el original en inglés se guarda para buscar en ambos idiomas
+$spanish = json_decode(file_get_contents(__DIR__ . '/data/names_es.json'), true, 512, JSON_THROW_ON_ERROR);
+
 $quote = function ($value) {
     return $value === null ? 'NULL' : "'" . str_replace("'", "''", $value) . "'";
 };
@@ -14,6 +17,7 @@ $quote = function ($value) {
 $rows = [];
 foreach ($exercises as $exercise) {
     $rows[] = '(' . implode(', ', array_map($quote, [
+        $spanish[$exercise['id']],
         $exercise['name'],
         $exercise['primaryMuscles'][0],
         $exercise['equipment'],
@@ -26,7 +30,7 @@ foreach ($exercises as $exercise) {
 file_put_contents(
     __DIR__ . '/exercises_seed.sql',
     "-- GENERADO por build_exercises_sql.php: no editar a mano\n"
-    . "INSERT INTO exercises (name, muscle, equipment, instructions, image_1, image_2) VALUES\n"
+    . "INSERT INTO exercises (name, original_name, muscle, equipment, instructions, image_1, image_2) VALUES\n"
     . implode(",\n", $rows)
     . "\nON CONFLICT ((lower(name))) DO NOTHING;\n"
     . <<<'SQL'
@@ -47,7 +51,7 @@ CROSS JOIN (VALUES
     ('Bent Over Barbell Row', 4, 1, 10),
     ('Barbell Deadlift', 4, 2, 8)
 ) AS v(name, day, position, reps)
-JOIN exercises e ON e.name = v.name;
+JOIN exercises e ON e.original_name = v.name;
 
 SQL
 );

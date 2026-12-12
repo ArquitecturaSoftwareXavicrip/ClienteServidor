@@ -78,6 +78,7 @@ ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS exercises (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
+    original_name VARCHAR(100),
     muscle VARCHAR(30) NOT NULL,
     equipment VARCHAR(30),
     instructions TEXT,

@@ -29,7 +29,16 @@ final class ExerciseCatalogTest extends DatabaseTestCase
     public function testNameIsUniqueIgnoringCase(): void
     {
         $this->expectException(DomainException::class);
-        (new Exercise())->create('barbell squat', 'quadriceps', null, null);
+        (new Exercise())->create('sentadilla CON barra', 'quadriceps', null, null);
+    }
+
+    public function testSearchInSpanishWithoutAccentsOrInEnglish(): void
+    {
+        $model = new Exercise();
+        $this->assertGreaterThan(0, $model->search('biceps')[1]);
+        $this->assertSame($model->search('biceps')[1], $model->search('BÍCEPS')[1]);
+        $names = array_column($model->search('romanian deadlift')[0], 'name');
+        $this->assertContains('Peso muerto rumano', $names);
     }
 
     public function testPhotoUrlIsPinnedAndEncoded(): void

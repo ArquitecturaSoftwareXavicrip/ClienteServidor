@@ -3,7 +3,7 @@
  * Fragmento: campos de búsqueda del catálogo (usa $filters)
  */
 ?>
-<input type="search" name="q" placeholder="Buscar por nombre (en inglés)" aria-label="Nombre"
+<input type="search" name="q" placeholder="Buscar por nombre" aria-label="Nombre"
        value="<?php echo htmlspecialchars($filters['q']); ?>">
 <select name="muscle" aria-label="Músculo">
     <option value="">Todos los músculos</option>

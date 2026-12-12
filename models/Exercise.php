@@ -49,9 +49,13 @@ class Exercise
         $where = [];
         $params = [];
         if ($text !== '') {
-            // strpos en lugar de LIKE: los comodines que escriba el CLIENTE son texto normal
-            $where[] = 'strpos(lower(name), lower(:text)) > 0';
+            // strpos en lugar de LIKE: los comodines que escriba el CLIENTE son texto normal.
+            // Sin distinguir tildes, y también por el nombre original en inglés
+            $fold = "translate(lower(%s), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuaeiouu')";
+            $where[] = '(strpos(' . sprintf($fold, 'name') . ', ' . sprintf($fold, ':text') . ') > 0'
+                . ' OR strpos(lower(original_name), lower(:original)) > 0)';
             $params['text'] = $text;
+            $params['original'] = $text;
         }
         if ($muscle !== '') {
             $where[] = 'muscle = :muscle';
