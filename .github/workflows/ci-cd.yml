@@ -156,6 +156,10 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
       
+      - name: Cargar catálogo de ejercicios
+        run: |
+          PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d test_gimnasio_db -f database/exercises_seed.sql
+
       - name: Verificar tablas creadas
         run: |
           TABLES=$(PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" | tr -d ' ')

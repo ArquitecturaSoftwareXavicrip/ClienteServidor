@@ -70,7 +70,20 @@ INSERT INTO classes (name, instructor, schedule_time, schedule_days, capacity, d
 ON CONFLICT DO NOTHING;
 
 
--- Módulo de Rutinas de Ejercicios (Grupo 3)
+-- Módulo de Rutinas (Grupo 3): catálogo de ejercicios.
+-- El catálogo se carga después con exercises_seed.sql
+CREATE TABLE IF NOT EXISTS exercises (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    muscle VARCHAR(30) NOT NULL,
+    equipment VARCHAR(30),
+    instructions TEXT,
+    image_1 VARCHAR(200),
+    image_2 VARCHAR(200)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_key ON exercises (lower(name));
+
+-- Rutinas
 CREATE TABLE IF NOT EXISTS routines (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
