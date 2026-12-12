@@ -4,9 +4,6 @@
  */
 
 require_once __DIR__ . '/../layouts/header.php';
-
-$hidden = '<input type="hidden" name="csrf" value="' . htmlspecialchars($_SESSION['csrf']) . '">'
-    . '<input type="hidden" name="id" value="' . htmlspecialchars($routine['id']) . '">';
 ?>
 
 <h2><?php echo htmlspecialchars($routine['name']); ?></h2>
@@ -35,13 +32,15 @@ $hidden = '<input type="hidden" name="csrf" value="' . htmlspecialchars($_SESSIO
                     <div class="no-print plan-actions">
                         <?php if ($index > 0): ?>
                             <form method="POST" action="/index.php?controller=routine&action=moveExercise">
-                                <?php echo $hidden; /* armado arriba con htmlspecialchars() */ ?>
+                                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                                <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                                 <input type="hidden" name="row_id" value="<?php echo htmlspecialchars($row['id']); ?>">
                                 <button type="submit" class="btn btn-sm btn-secondary">Subir</button>
                             </form>
                         <?php endif; ?>
                         <form method="POST" action="/index.php?controller=routine&action=removeExercise">
-                            <?php echo $hidden; /* armado arriba con htmlspecialchars() */ ?>
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                            <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                             <input type="hidden" name="row_id" value="<?php echo htmlspecialchars($row['id']); ?>">
                             <button type="submit" class="btn btn-sm btn-danger">Quitar</button>
                         </form>
@@ -64,7 +63,8 @@ $hidden = '<input type="hidden" name="csrf" value="' . htmlspecialchars($_SESSIO
     <div class="cards">
         <?php foreach ($results as $exercise): ?>
             <form method="POST" action="/index.php?controller=routine&action=addExercise" class="card">
-                <?php echo $hidden; /* armado arriba con htmlspecialchars() */ ?>
+                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                 <input type="hidden" name="exercise_id" value="<?php echo htmlspecialchars($exercise['id']); ?>">
                 <?php if ($exercise['image_1']): ?>
                     <img loading="lazy" src="<?php echo htmlspecialchars(Exercise::imageUrl($exercise['image_1'])); ?>"
