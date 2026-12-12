@@ -24,8 +24,6 @@ services:
       DB_USER: gimnasio
       DB_NAME: gimnasio_db
       DB_PASS: ${DB_PASS}
-    ports:
-      - "8080:80" # para abrir la app desde un navegador (también desde otro equipo de la LAN)
     depends_on:
       db:
         condition: service_healthy
@@ -35,8 +33,12 @@ services:
         ipv4_address: 172.30.0.10
 
   cliente:
-    image: curlimages/curl:8.11.1
-    command: ["sleep", "infinity"]
+    image: nginx:1.27-alpine
+    volumes:
+      - ./cliente.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../public/assets:/usr/share/nginx/html/assets:ro
+    ports:
+      - "8080:80" # la app se abre desde un navegador pasando siempre por el nodo CLIENTE
     depends_on: [servidor]
     networks:
       gimnasio:
