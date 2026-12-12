@@ -176,7 +176,22 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
-    
+
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gimnasio_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
@@ -197,11 +212,15 @@ jobs:
       - name: Ejecutar pruebas PHPUnit
         run: |
           if [ -f phpunit.xml ] || [ -f phpunit.xml.dist ]; then
-            ./vendor/bin/phpunit --coverage-text || true
+            ./vendor/bin/phpunit --coverage-text
           else
             echo "⚠️ No se encontró configuración de PHPUnit, saltando pruebas"
           fi
-        continue-on-error: true
+        env:
+          DB_HOST: localhost
+          DB_USER: postgres
+          DB_NAME: gimnasio_test
+          DB_PASS: postgres
 
   # Job 5: Análisis de Dependencias
   dependency-check:

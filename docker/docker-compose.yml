@@ -44,6 +44,23 @@ services:
       gimnasio:
         ipv4_address: 172.30.0.20
 
+  # Pruebas contra PostgreSQL, fuera de la demostración: docker compose ... run --rm pruebas
+  pruebas:
+    profiles: [pruebas]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    working_dir: /app
+    volumes:
+      - ..:/app:ro
+    entrypoint: ["php", "vendor/bin/phpunit", "--do-not-cache-result"]
+    environment:
+      DB_HOST: db
+      DB_USER: gimnasio
+      DB_NAME: gimnasio_test
+      DB_PASS: ${DB_PASS}
+    networks: [datos]
+
 networks:
   datos:
     internal: true
