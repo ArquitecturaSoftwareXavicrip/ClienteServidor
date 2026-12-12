@@ -111,7 +111,7 @@ echo ""
 echo -e "${YELLOW}[4/7] Verificando uso de prepared statements...${NC}"
 UNSAFE_QUERIES=0
 while IFS= read -r file; do
-    if grep -q "->query(" "$file" 2>/dev/null && ! grep -q "prepare" "$file" 2>/dev/null; then
+    if grep -q -e "->query(" "$file" 2>/dev/null && ! grep -q "prepare" "$file" 2>/dev/null; then
         echo -e "${YELLOW}  ⚠️  Posible consulta sin prepared statement en: $file${NC}"
         UNSAFE_QUERIES=$((UNSAFE_QUERIES + 1))
         WARNINGS=$((WARNINGS + 1))

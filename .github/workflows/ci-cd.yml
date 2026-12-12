@@ -89,7 +89,7 @@ jobs:
       - name: Verificar uso de prepared statements
         run: |
           echo "🔒 Verificando uso de prepared statements..."
-          if grep -r "->query(" --include="*.php" models/ controllers/ | grep -v "prepare"; then
+          if grep -r -e "->query(" --include="*.php" models/ controllers/ | grep -v "prepare"; then
             echo "⚠️ Se encontraron consultas sin prepared statements"
             exit 1
           fi
