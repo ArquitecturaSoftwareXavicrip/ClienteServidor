@@ -32,6 +32,13 @@ final class ExerciseCatalogTest extends DatabaseTestCase
         (new Exercise())->create('barbell squat', 'quadriceps', null, null);
     }
 
+    public function testPhotoUrlIsPinnedAndEncoded(): void
+    {
+        $url = Exercise::imageUrl('A b/0.jpg');
+        $this->assertStringContainsString('/c8b21064cd8f2f36263125e21edb98eab00286b6/exercises/A%20b/0.jpg', $url);
+        $this->assertNull(Exercise::imageUrl(null));
+    }
+
     public function testUnknownFiltersAreIgnored(): void
     {
         $filters = ExerciseController::readFilters(['q' => ['x'], 'muscle' => "x' OR 1=1", 'page' => '-3']);

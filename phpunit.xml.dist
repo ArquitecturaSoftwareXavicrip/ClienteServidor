@@ -1,5 +1,11 @@
 <?xml version="1.0"?>
 <phpunit colors="true">
+    <coverage>
+        <include>
+            <directory>models</directory>
+            <directory>controllers</directory>
+        </include>
+    </coverage>
     <testsuites>
         <testsuite name="Unit">
             <directory>tests</directory>
