@@ -26,19 +26,25 @@ una lista. Los roles describen quién hace la tarea, no un control de acceso.
 
 ## Historias de usuario
 
-### US1 - Catálogo de ejercicios (P1)
+### US1 - Catálogo visual de ejercicios (P1)
 
-El instructor registra ejercicios con nombre, grupo muscular y equipo, y los busca para usarlos.
+El catálogo llega precargado desde la librería
+[exercises-library](https://github.com/plataformafitness/exercises-library) (1 324 ejercicios).
+El instructor busca por nombre y filtra por zona del cuerpo y equipo, y abre la ficha de un
+ejercicio para ver sus instrucciones en español antes de usarlo. También puede agregar propios.
 
-**Prueba independiente**: crear un ejercicio, encontrarlo filtrando por grupo y agregarlo a una
-rutina.
+**Prueba independiente**: buscar un ejercicio, leer su ficha y agregarlo a una rutina.
 
-1. **Given** el catálogo inicial, **When** se filtra por "pierna", **Then** solo aparecen
-   ejercicios de pierna.
-2. **Given** existe "Sentadilla", **When** se crea "sentadilla", **Then** se rechaza por
-   duplicado.
-3. **Given** un ejercicio usado en una rutina o en un registro, **When** se intenta eliminar,
+1. **Given** el catálogo cargado, **When** se filtra por zona "pecho" y equipo "mancuerna",
+   **Then** solo aparecen ejercicios que cumplen ambos, paginados.
+2. **Given** un ejercicio de la librería, **When** se abre su ficha, **Then** se ven músculo
+   objetivo, equipo y los pasos en español.
+3. **Given** existe un ejercicio, **When** se crea otro con el mismo nombre sin importar
+   mayúsculas, **Then** se rechaza por duplicado.
+4. **Given** un ejercicio usado en una rutina o en un registro, **When** se intenta eliminar,
    **Then** se rechaza y se explica por qué.
+5. **Given** el catálogo ya importado, **When** se vuelve a ejecutar la carga, **Then** no se
+   duplica nada.
 
 ### US2 - Plan semanal (P1)
 
@@ -90,7 +96,7 @@ porcentaje.
 ## Requisitos funcionales
 
 - **FR-001**: El nombre de un ejercicio es único sin distinguir mayúsculas.
-- **FR-002**: Grupo muscular: pecho, espalda, pierna, hombro, brazo, core o cardio.
+- **FR-002**: Las zonas del cuerpo y el equipo son los de la librería, mostrados en español.
 - **FR-003**: Series de 1 a 20, repeticiones de 1 a 200, descanso de 0 a 600 s, peso de 0 a
   500 kg (0 es peso corporal).
 - **FR-004**: Un miembro no puede tener asignaciones con fechas cruzadas (extremos incluidos).
@@ -100,6 +106,8 @@ porcentaje.
 - **FR-006**: Cambiar una rutina no altera los registros ya guardados.
 - **FR-007**: Una rutina con asignaciones no se puede eliminar.
 - **FR-008**: Un registro equivocado se puede eliminar y volver a ingresar.
+- **FR-010**: La carga toma solo los datos de la librería (licencia MIT, conservando su aviso). Los
+  nombres de los ejercicios vienen en inglés y se muestran así.
 - **FR-009**: Las rutinas ya creadas por la base conservan sus ejercicios al actualizar el
   esquema (quedan en lunes y enlazados al catálogo).
 
@@ -117,7 +125,7 @@ porcentaje.
 
 ## Entidades
 
-- **Ejercicio**: nombre, grupo muscular, equipo.
+- **Ejercicio**: nombre, zona del cuerpo, músculo objetivo, equipo, instrucciones.
 - **Rutina**: nombre, objetivo, nivel.
 - **Ejercicio planificado**: rutina, ejercicio, día, orden, series, repeticiones, descanso.
 - **Asignación**: rutina, miembro, inicio, fin.
@@ -133,8 +141,13 @@ porcentaje.
 
 ## Fuera de alcance
 
-Inicio de sesión y roles, gráficas, videos o imágenes de ejercicios, notificaciones, y cambios en
+Inicio de sesión y roles, gráficas, notificaciones, y cambios en
 los módulos de otros grupos.
+
+## Decisión pendiente: imágenes
+
+Las imágenes y GIF de la librería son © Gym visual y **no** están cubiertos por su licencia MIT:
+clonar el repositorio no da derecho a usarlos. No se copiarán sin una decisión sobre esto.
 
 ## Supuestos por confirmar
 
