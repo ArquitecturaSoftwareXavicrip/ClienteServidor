@@ -22,7 +22,7 @@ Abrir `http://localhost:8080`, o `http://IP_DE_ESTE_EQUIPO:8080` desde otro equi
 ## Pruebas
 
 ```bash
-composer install
+docker run --rm -v "$PWD":/app -w /app composer:2 composer install --ignore-platform-req=ext-pdo_pgsql
 docker compose -p gimnasio -f docker/docker-compose.yml exec db createdb -U gimnasio gimnasio_test
 docker compose -p gimnasio -f docker/docker-compose.yml run --rm pruebas
 ```
@@ -39,7 +39,9 @@ Las pruebas borran el esquema de la base que usan: solo corren si su nombre term
    Dejar el log visible: cada clic en el navegador llega desde 172.30.0.20.
 2. **Módulo (2 min)**: buscar un ejercicio y abrir su ficha; agregarlo a un día de la rutina;
    asignar la rutina a un miembro; repetir la asignación para mostrar el rechazo por fechas;
-   registrar el entrenamiento de hoy y ver récord y cumplimiento.
+   para el registro, asignar con inicio en un lunes pasado y anotar ese lunes y el jueves siguiente
+   con pesos distintos: así se ven historial, récord y un cumplimiento distinto de 0 % (un día que
+   no está en el plan no suma).
 3. **Pipeline (2 min)**: ejecución en GitHub Actions y sus resultados reales, con los falsos
    positivos explicados.
 
