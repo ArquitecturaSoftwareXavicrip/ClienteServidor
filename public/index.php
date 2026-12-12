@@ -67,7 +67,8 @@ try {
     
     // SERVIDOR: Valida que el método existe
     // Solo acciones públicas: ni métodos internos ni mágicos
-    if (strpos($action, '__') === 0 || !is_callable([$controller, $action])) {
+    if (strpos($action, '__') === 0 || !is_callable([$controller, $action])
+        || (new ReflectionMethod($controller, $action))->isStatic()) {
         die('Acción no encontrada: ' . htmlspecialchars($action));
     }
     
