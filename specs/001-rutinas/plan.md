@@ -48,9 +48,8 @@ database/exercises_seed.sql           carga idempotente del catálogo (generado 
    ejemplo completa. Las fotos sí se piden en línea (FR-011).
 6. **Validación del esquema**: `CREATE EXTENSION IF NOT EXISTS btree_gist` va antes de las tablas, y
    se prueba con `ON_ERROR_STOP=1`, porque el `psql` del pipeline no se detiene ante errores.
-3. **Migración (FR-009)**: `schema.sql` sigue siendo idempotente. Los nombres escritos a mano pasan
-   al catálogo, quedan en lunes y se enlazan; luego se retiran `name` y `routines.member_id`. La
-   asignación que hubiera en `member_id` se pierde: no tiene fechas y no hay datos reales.
+3. **Sin migración**: las tablas de la base se reemplazan; no hay datos reales. Una base local
+   anterior se recrea con `docker compose ... down -v`.
 4. **Cumplimiento (FR-005)**: función pura en PHP, probada sin base de datos.
 5. **Impresión**: reglas `@media print` en `style.css`, sin librerías.
 

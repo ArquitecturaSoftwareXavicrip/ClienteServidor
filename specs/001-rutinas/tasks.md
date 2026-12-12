@@ -6,8 +6,7 @@ Cada tarea: primero la prueba, luego el código, y un commit.
 - [ ] T001 Pruebas contra PostgreSQL: `tests/DatabaseTestCase.php` (esquema limpio por prueba) y
       servicio en el job `unit-tests`.
 - [ ] T002 `SecureController` con sesión, CSRF y validación; `RoutineController` lo usa.
-- [ ] T003 Esquema nuevo y migración en `database/schema.sql`. Prueba: ejecutarlo dos veces y
-      conservar los ejercicios de la base (FR-009).
+- [ ] T003 Esquema por historia en `database/schema.sql`, idempotente y probado ejecutándolo dos veces.
 
 ## US1 - Catálogo (P1)
 - [ ] T004 Datos, generador, `exercises_seed.sql`, montaje en `docker-compose.yml` y prueba de carga

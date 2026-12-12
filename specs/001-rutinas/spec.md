@@ -108,8 +108,6 @@ porcentaje.
 - **FR-006**: Cambiar una rutina no altera los registros ya guardados.
 - **FR-007**: Una rutina con asignaciones no se puede eliminar.
 - **FR-008**: Un registro equivocado se puede eliminar y volver a ingresar.
-- **FR-009**: Las rutinas ya creadas por la base conservan sus ejercicios al actualizar el
-  esquema (quedan en lunes y enlazados al catálogo).
 - **FR-010**: La carga toma datos de la librería. Los nombres y las instrucciones vienen en
   inglés y se muestran así.
 - **FR-011**: Las fotos no se copian al repositorio: el CLIENTE las pide a la URL pública de la
@@ -124,7 +122,7 @@ porcentaje.
   CSRF, y ningún secreto en el código.
 - **NFR-004 Pipeline**: el módulo no agrega hallazgos reales al pipeline DevSecOps; los falsos
   positivos se documentan.
-- **NFR-005 Pruebas**: cada regla de FR-001 a FR-009 y FR-011 tiene al menos una prueba automática.
+- **NFR-005 Pruebas**: cada regla de FR-001 a FR-008, FR-010 y FR-011 tiene al menos una prueba automática.
 
 ## Entidades
 
