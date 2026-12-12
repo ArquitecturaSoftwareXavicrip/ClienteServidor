@@ -7,13 +7,21 @@ verde no significa que todo se haya revisado. Esto dicen los registros:
 |---|---|
 | PHPUnit (con PostgreSQL) | 36 pruebas, 63 aserciones, todas pasan. Cobertura total 27,6 % de líneas |
 | Esquema y catálogo | Se cargan sin errores; 10 tablas |
-| composer audit (Security Analysis) | Sin vulnerabilidades |
-| Salidas sin escapar | Falla sin detener: todos los hallazgos son de vistas anteriores; el módulo tiene 0 |
-| Funciones peligrosas | Falla sin detener: `->execute()` y `->exec()` contienen "exec"; también revisa `vendor/` |
-| Consultas preparadas | **No revisa**: `grep` toma `->query(` como opción |
-| PHPStan | **No analizó en CI**: se instala la versión 2 y rechaza `phpstan.neon` (en local, con la 1, pasa) |
-| PHP_CodeSniffer | 283 errores de estilo PSR-12 en el proyecto; no detiene |
-| Snyk | **No analizó**: sin `SNYK_TOKEN` y sin archivos de dependencias que soporte |
-| TruffleHog (secretos) | **Analizó 0 bytes**: no encontró la rama base `main` |
-| `composer audit` (Deep Security) | **No revisó**: no instala las dependencias |
+| PHPStan nivel 5 | Sin errores |
+| TruffleHog (secretos) | 378 fragmentos (2,1 MB) analizados; 0 secretos verificados y 0 sin verificar |
+| composer audit | Sin vulnerabilidades |
 | Credenciales en `config/` | Sin hallazgos |
+| Consultas preparadas | Avisa de 5 `->query()` en modelos anteriores (SQL fijo, sin datos del usuario); el módulo tiene 0 |
+| Salidas sin escapar | Todos los avisos son de vistas anteriores; el módulo tiene 0 |
+| Funciones peligrosas | Falso positivo: `->execute()` y `->exec()` contienen "exec"; también revisa `vendor/` |
+| PHP_CodeSniffer | Errores de estilo PSR-12 en todo el proyecto; no detiene |
+| Snyk | **Sigue sin analizar**: responde 401 porque falta el secreto `SNYK_TOKEN` |
+
+## Revisiones que antes no analizaban nada
+
+| Revisión | Causa | Arreglo |
+|---|---|---|
+| PHPStan | Se instalaba la versión 2, que rechaza `phpstan.neon` | Usar las versiones de `composer.json` |
+| Consultas preparadas | `grep` tomaba `->query(` como opción | `grep -e` |
+| TruffleHog | Sin historial: 0 bytes | `fetch-depth: 0` y rango automático |
+| Snyk y composer audit | Sin dependencias instaladas | `composer install` previo |
