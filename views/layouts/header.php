@@ -17,6 +17,7 @@
                 <a href="/index.php?controller=payment&action=index" class="nav-link">Pagos</a>
                 <a href="/index.php?controller=routine&action=index" class="nav-link">Rutinas</a>
                 <a href="/index.php?controller=exercise&action=index" class="nav-link">Ejercicios</a>
+                <a href="/index.php?controller=workout&action=index" class="nav-link">Entrenamientos</a>
             </nav>
         </div>
     </header>

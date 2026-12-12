@@ -45,7 +45,8 @@ $controllers = [
     'payment' => 'PaymentController',
     'routine' => 'RoutineController',
     'exercise' => 'ExerciseController',
-    'assignment' => 'AssignmentController'
+    'assignment' => 'AssignmentController',
+    'workout' => 'WorkoutController'
 ];
 
 // SERVIDOR: Valida que el controlador existe

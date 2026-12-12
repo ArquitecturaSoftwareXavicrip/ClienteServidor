@@ -118,3 +118,20 @@ CREATE TABLE IF NOT EXISTS routine_assignments (
     CONSTRAINT routine_assignments_no_overlap
         EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
 );
+
+-- Entrenamientos registrados (uno por asignación y fecha) y lo hecho en cada uno
+CREATE TABLE IF NOT EXISTS workouts (
+    id SERIAL PRIMARY KEY,
+    assignment_id INTEGER NOT NULL REFERENCES routine_assignments(id) ON DELETE CASCADE,
+    workout_date DATE NOT NULL,
+    UNIQUE (assignment_id, workout_date)
+);
+
+CREATE TABLE IF NOT EXISTS workout_sets (
+    id SERIAL PRIMARY KEY,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+    sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 20),
+    reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
+    weight NUMERIC(5, 2) NOT NULL CHECK (weight BETWEEN 0 AND 500)
+);
