@@ -1,0 +1,71 @@
+# Dos nodos en una red propia: SERVIDOR (172.30.0.10) y CLIENTE (172.30.0.20).
+# La base de datos vive en una red interna a la que el CLIENTE no tiene acceso.
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: gimnasio_db
+      POSTGRES_USER: gimnasio
+      POSTGRES_PASSWORD: ${DB_PASS:?Defina DB_PASS antes de levantar los nodos}
+    volumes:
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../database/exercises_seed.sql:/docker-entrypoint-initdb.d/02-exercises.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gimnasio -d gimnasio_db"]
+      interval: 3s
+      retries: 20
+    networks: [datos]
+
+  servidor:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_USER: gimnasio
+      DB_NAME: gimnasio_db
+      DB_PASS: ${DB_PASS}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      datos:
+      gimnasio:
+        ipv4_address: 172.30.0.10
+
+  cliente:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./cliente.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../public/assets:/usr/share/nginx/html/assets:ro
+    ports:
+      - "8080:80" # la app se abre desde un navegador pasando siempre por el nodo CLIENTE
+    depends_on: [servidor]
+    networks:
+      gimnasio:
+        ipv4_address: 172.30.0.20
+
+  # Pruebas contra PostgreSQL, fuera de la demostración: docker compose ... run --rm pruebas
+  pruebas:
+    profiles: [pruebas]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    working_dir: /app
+    volumes:
+      - ..:/app:ro
+    entrypoint: ["php", "vendor/bin/phpunit", "--do-not-cache-result"]
+    environment:
+      DB_HOST: db
+      DB_USER: gimnasio
+      DB_NAME: gimnasio_test
+      DB_PASS: ${DB_PASS}
+    networks: [datos]
+
+networks:
+  datos:
+    internal: true
+  gimnasio:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

@@ -5,6 +5,9 @@
 -- CREATE DATABASE gimnasio_db;
 -- \c gimnasio_db;
 
+-- Extensión para impedir asignaciones con fechas cruzadas (módulo de rutinas)
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- Tabla de Miembros
 CREATE TABLE IF NOT EXISTS members (
     id SERIAL PRIMARY KEY,
@@ -69,3 +72,67 @@ INSERT INTO classes (name, instructor, schedule_time, schedule_days, capacity, d
     ('Pilates', 'Laura Sánchez', '10:00:00', 'Lunes, Miércoles, Viernes', 18, 'Clase de pilates para fortalecimiento')
 ON CONFLICT DO NOTHING;
 
+
+-- Módulo de Rutinas (Grupo 3): catálogo de ejercicios.
+-- El catálogo se carga después con exercises_seed.sql
+CREATE TABLE IF NOT EXISTS exercises (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    original_name VARCHAR(100),
+    muscle VARCHAR(30) NOT NULL,
+    equipment VARCHAR(30),
+    instructions TEXT,
+    image_1 VARCHAR(200),
+    image_2 VARCHAR(200)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_key ON exercises (lower(name));
+
+-- Rutinas y su plan semanal (day: 1 = lunes ... 7 = domingo)
+CREATE TABLE IF NOT EXISTS routines (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    goal VARCHAR(150) NOT NULL,
+    level VARCHAR(20) NOT NULL CHECK (level IN ('principiante', 'intermedio', 'avanzado')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS routine_exercises (
+    id SERIAL PRIMARY KEY,
+    routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+    day SMALLINT NOT NULL CHECK (day BETWEEN 1 AND 7),
+    position INTEGER NOT NULL,
+    sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 20),
+    reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
+    rest_seconds INTEGER NOT NULL DEFAULT 60 CHECK (rest_seconds BETWEEN 0 AND 600),
+    UNIQUE (routine_id, day, exercise_id)
+);
+
+-- Asignaciones de rutinas a miembros: un miembro no puede tener fechas cruzadas
+CREATE TABLE IF NOT EXISTS routine_assignments (
+    id SERIAL PRIMARY KEY,
+    routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE RESTRICT,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    CHECK (end_date >= start_date),
+    CONSTRAINT routine_assignments_no_overlap
+        EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
+);
+
+-- Entrenamientos registrados (uno por asignación y fecha) y lo hecho en cada uno
+CREATE TABLE IF NOT EXISTS workouts (
+    id SERIAL PRIMARY KEY,
+    assignment_id INTEGER NOT NULL REFERENCES routine_assignments(id) ON DELETE CASCADE,
+    workout_date DATE NOT NULL,
+    UNIQUE (assignment_id, workout_date)
+);
+
+CREATE TABLE IF NOT EXISTS workout_sets (
+    id SERIAL PRIMARY KEY,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+    sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 20),
+    reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
+    weight NUMERIC(5, 2) NOT NULL CHECK (weight BETWEEN 0 AND 500)
+);

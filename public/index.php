@@ -42,7 +42,11 @@ $action = $_GET['action'] ?? 'index';
 $controllers = [
     'member' => 'MemberController',
     'class' => 'ClassController',
-    'payment' => 'PaymentController'
+    'payment' => 'PaymentController',
+    'routine' => 'RoutineController',
+    'exercise' => 'ExerciseController',
+    'assignment' => 'AssignmentController',
+    'workout' => 'WorkoutController'
 ];
 
 // SERVIDOR: Valida que el controlador existe
@@ -62,8 +66,10 @@ try {
     $controller = new $controllerClass();
     
     // SERVIDOR: Valida que el método existe
-    if (!method_exists($controller, $action)) {
-        die('Acción no encontrada: ' . $action);
+    // Solo acciones públicas: ni métodos internos ni mágicos
+    if (strpos($action, '__') === 0 || !is_callable([$controller, $action])
+        || (new ReflectionMethod($controller, $action))->isStatic()) {
+        die('Acción no encontrada: ' . htmlspecialchars($action));
     }
     
     // SERVIDOR: Ejecuta la acción del controlador

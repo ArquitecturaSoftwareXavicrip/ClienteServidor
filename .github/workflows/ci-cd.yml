@@ -29,20 +29,17 @@ jobs:
           echo "🔍 Verificando sintaxis PHP..."
           find . -name "*.php" -not -path "./vendor/*" -exec php -l {} \;
       
-      - name: Instalar PHP_CodeSniffer
+      - name: Instalar herramientas de análisis
         run: |
-          composer require --dev squizlabs/php_codesniffer
-      
+          # Versiones declaradas en composer.json (phpstan.neon es de PHPStan 1.x)
+          composer install --no-interaction --prefer-dist
+
       - name: Ejecutar PHP_CodeSniffer
         run: |
           ./vendor/bin/phpcs --standard=PSR12 --extensions=php \
             --ignore=*/vendor/*,*/node_modules/* \
             config/ models/ controllers/ public/index.php || true
         continue-on-error: true
-      
-      - name: Instalar PHPStan
-        run: |
-          composer require --dev phpstan/phpstan
       
       - name: Ejecutar PHPStan (análisis estático)
         run: |
@@ -92,7 +89,7 @@ jobs:
       - name: Verificar uso de prepared statements
         run: |
           echo "🔒 Verificando uso de prepared statements..."
-          if grep -r "->query(" --include="*.php" models/ controllers/ | grep -v "prepare"; then
+          if grep -r -e "->query(" --include="*.php" models/ controllers/ | grep -v "prepare"; then
             echo "⚠️ Se encontraron consultas sin prepared statements"
             exit 1
           fi
@@ -156,6 +153,10 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
       
+      - name: Cargar catálogo de ejercicios
+        run: |
+          PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d test_gimnasio_db -f database/exercises_seed.sql
+
       - name: Verificar tablas creadas
         run: |
           TABLES=$(PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" | tr -d ' ')
@@ -176,7 +177,22 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
-    
+
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gimnasio_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
@@ -197,11 +213,15 @@ jobs:
       - name: Ejecutar pruebas PHPUnit
         run: |
           if [ -f phpunit.xml ] || [ -f phpunit.xml.dist ]; then
-            ./vendor/bin/phpunit --coverage-text || true
+            ./vendor/bin/phpunit --coverage-text
           else
             echo "⚠️ No se encontró configuración de PHPUnit, saltando pruebas"
           fi
-        continue-on-error: true
+        env:
+          DB_HOST: localhost
+          DB_USER: postgres
+          DB_NAME: gimnasio_test
+          DB_PASS: postgres
 
   # Job 5: Análisis de Dependencias
   dependency-check:
