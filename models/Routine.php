@@ -1,13 +1,15 @@
 <?php
 
 /**
- * Modelo de Rutina - SERVIDOR: acceso a datos de rutinas y sus ejercicios
+ * Modelo de Rutina (SERVIDOR): rutinas y su plan semanal
  */
 
 require_once __DIR__ . '/../config/database.php';
 
 class Routine
 {
+    public const DAYS = [1 => 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
     private $db;
 
     public function __construct()
@@ -18,12 +20,9 @@ class Routine
     public function getAll()
     {
         $stmt = $this->db->prepare(
-            "SELECT r.*, m.name AS member_name, COUNT(e.id) AS exercise_count
-             FROM routines r
-             LEFT JOIN members m ON m.id = r.member_id
-             LEFT JOIN routine_exercises e ON e.routine_id = r.id
-             GROUP BY r.id, m.name
-             ORDER BY r.created_at DESC, r.id DESC"
+            'SELECT r.*, COUNT(p.id) AS exercise_count, COUNT(DISTINCT p.day) AS day_count
+             FROM routines r LEFT JOIN routine_exercises p ON p.routine_id = r.id
+             GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC'
         );
         $stmt->execute();
         return $stmt->fetchAll();
@@ -31,11 +30,7 @@ class Routine
 
     public function getById($id)
     {
-        $stmt = $this->db->prepare(
-            "SELECT r.*, m.name AS member_name
-             FROM routines r LEFT JOIN members m ON m.id = r.member_id
-             WHERE r.id = :id"
-        );
+        $stmt = $this->db->prepare('SELECT * FROM routines WHERE id = :id');
         $stmt->execute(['id' => $id]);
         return $stmt->fetch();
     }
@@ -43,8 +38,7 @@ class Routine
     public function create($data)
     {
         $stmt = $this->db->prepare(
-            "INSERT INTO routines (name, goal, level, member_id)
-             VALUES (:name, :goal, :level, :member_id) RETURNING id"
+            'INSERT INTO routines (name, goal, level) VALUES (:name, :goal, :level) RETURNING id'
         );
         $stmt->execute($data);
         return (int) $stmt->fetchColumn();
@@ -52,38 +46,86 @@ class Routine
 
     public function update($id, $data)
     {
-        $stmt = $this->db->prepare(
-            "UPDATE routines SET name = :name, goal = :goal, level = :level, member_id = :member_id
-             WHERE id = :id"
-        );
-        return $stmt->execute($data + ['id' => $id]);
+        $stmt = $this->db->prepare('UPDATE routines SET name = :name, goal = :goal, level = :level WHERE id = :id');
+        $stmt->execute($data + ['id' => $id]);
     }
 
     public function delete($id)
     {
-        $stmt = $this->db->prepare("DELETE FROM routines WHERE id = :id");
-        return $stmt->execute(['id' => $id]);
+        $stmt = $this->db->prepare('DELETE FROM routines WHERE id = :id');
+        try {
+            $stmt->execute(['id' => $id]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23503') {
+                throw new DomainException('No se puede eliminar: la rutina está asignada a miembros');
+            }
+            throw $e;
+        }
     }
 
-    public function getExercises($routineId)
-    {
-        $stmt = $this->db->prepare("SELECT * FROM routine_exercises WHERE routine_id = :id ORDER BY id");
-        $stmt->execute(['id' => $routineId]);
-        return $stmt->fetchAll();
-    }
-
-    public function addExercise($routineId, $data)
+    /** Plan agrupado por día: [1 => [fila, ...], 4 => [...]] */
+    public function getPlan($routineId)
     {
         $stmt = $this->db->prepare(
-            "INSERT INTO routine_exercises (routine_id, name, sets, reps, rest_seconds)
-             VALUES (:routine_id, :name, :sets, :reps, :rest_seconds)"
+            'SELECT p.*, e.name, e.image_1
+             FROM routine_exercises p JOIN exercises e ON e.id = p.exercise_id
+             WHERE p.routine_id = :id ORDER BY p.day, p.position'
         );
-        return $stmt->execute($data + ['routine_id' => $routineId]);
+        $stmt->execute(['id' => $routineId]);
+
+        $plan = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $plan[(int) $row['day']][] = $row;
+        }
+        return $plan;
     }
 
-    public function deleteExercise($routineId, $exerciseId)
+    public function addExercise($routineId, $exerciseId, $day, $sets, $reps, $rest)
     {
-        $stmt = $this->db->prepare("DELETE FROM routine_exercises WHERE id = :id AND routine_id = :routine_id");
-        return $stmt->execute(['id' => $exerciseId, 'routine_id' => $routineId]);
+        $stmt = $this->db->prepare(
+            'INSERT INTO routine_exercises (routine_id, exercise_id, day, position, sets, reps, rest_seconds)
+             SELECT :routine, :exercise, :day, COALESCE(MAX(position), 0) + 1, :sets, :reps, :rest
+             FROM routine_exercises WHERE routine_id = :same_routine AND day = :same_day'
+        );
+        try {
+            $stmt->execute([
+                'routine' => $routineId, 'exercise' => $exerciseId, 'day' => $day,
+                'sets' => $sets, 'reps' => $reps, 'rest' => $rest,
+                'same_routine' => $routineId, 'same_day' => $day,
+            ]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23505') {
+                throw new DomainException('Ese ejercicio ya está en ese día');
+            }
+            if ($e->getCode() === '23503') {
+                throw new DomainException('El ejercicio no existe');
+            }
+            throw $e;
+        }
+    }
+
+    /** Intercambia el ejercicio con el anterior del mismo día */
+    public function moveUp($routineId, $rowId)
+    {
+        $stmt = $this->db->prepare(
+            'WITH actual AS (
+                 SELECT id, day, position FROM routine_exercises WHERE id = :id AND routine_id = :routine
+             ), anterior AS (
+                 SELECT p.id, p.position FROM routine_exercises p, actual a
+                 WHERE p.routine_id = :same_routine AND p.day = a.day AND p.position < a.position
+                 ORDER BY p.position DESC LIMIT 1
+             )
+             UPDATE routine_exercises SET position = CASE
+                 WHEN routine_exercises.id = actual.id THEN anterior.position ELSE actual.position END
+             FROM actual, anterior
+             WHERE routine_exercises.id IN (actual.id, anterior.id)'
+        );
+        $stmt->execute(['id' => $rowId, 'routine' => $routineId, 'same_routine' => $routineId]);
+    }
+
+    public function removeExercise($routineId, $rowId)
+    {
+        $stmt = $this->db->prepare('DELETE FROM routine_exercises WHERE id = :id AND routine_id = :routine');
+        $stmt->execute(['id' => $rowId, 'routine' => $routineId]);
     }
 }

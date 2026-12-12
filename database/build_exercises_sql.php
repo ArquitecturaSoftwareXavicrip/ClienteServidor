@@ -29,4 +29,25 @@ file_put_contents(
     . "INSERT INTO exercises (name, muscle, equipment, instructions, image_1, image_2) VALUES\n"
     . implode(",\n", $rows)
     . "\nON CONFLICT ((lower(name))) DO NOTHING;\n"
+    . <<<'SQL'
+
+-- Rutina de ejemplo (solo si no hay rutinas)
+WITH nueva AS (
+    INSERT INTO routines (name, goal, level)
+    SELECT 'Cuerpo completo', 'Acondicionamiento general', 'principiante'
+    WHERE NOT EXISTS (SELECT 1 FROM routines)
+    RETURNING id
+)
+INSERT INTO routine_exercises (routine_id, exercise_id, day, position, sets, reps, rest_seconds)
+SELECT nueva.id, e.id, v.day, v.position, 3, v.reps, 60
+FROM nueva
+CROSS JOIN (VALUES
+    ('Barbell Squat', 1, 1, 12),
+    ('Barbell Bench Press - Medium Grip', 1, 2, 10),
+    ('Bent Over Barbell Row', 4, 1, 10),
+    ('Barbell Deadlift', 4, 2, 8)
+) AS v(name, day, position, reps)
+JOIN exercises e ON e.name = v.name;
+
+SQL
 );

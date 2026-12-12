@@ -6,7 +6,8 @@
  */
 
 require_once __DIR__ . '/../models/Routine.php';
-require_once __DIR__ . '/../models/Member.php';
+require_once __DIR__ . '/../models/Exercise.php';
+require_once __DIR__ . '/ExerciseController.php';
 require_once __DIR__ . '/SecureController.php';
 
 class RoutineController extends SecureController
@@ -16,13 +17,11 @@ class RoutineController extends SecureController
     private const LIST_URL = '/index.php?controller=routine&action=index';
 
     private $routineModel;
-    private $memberModel;
 
     public function __construct()
     {
         parent::__construct();
         $this->routineModel = new Routine();
-        $this->memberModel = new Member();
     }
 
     public function index()
@@ -80,7 +79,12 @@ class RoutineController extends SecureController
     {
         $this->requireValidPost();
         $routine = $this->findRoutine($_POST['id'] ?? null);
-        $this->routineModel->delete($routine['id']);
+        try {
+            $this->routineModel->delete($routine['id']);
+        } catch (DomainException $e) {
+            $this->showDetail($routine, [$e->getMessage()]);
+            return;
+        }
         $this->redirect(self::LIST_URL . '&success=deleted');
     }
 
@@ -90,28 +94,42 @@ class RoutineController extends SecureController
         $routine = $this->findRoutine($_POST['id'] ?? null);
         $errors = self::validateExercise($_POST);
 
-        if ($errors) {
-            $this->showDetail($routine, $errors);
-            return;
+        if (!$errors) {
+            try {
+                $this->routineModel->addExercise(
+                    $routine['id'],
+                    (int) $_POST['exercise_id'],
+                    (int) $_POST['day'],
+                    (int) $_POST['sets'],
+                    (int) $_POST['reps'],
+                    (int) $_POST['rest_seconds']
+                );
+                $this->redirect($this->detailUrl($routine['id'], 'created'));
+            } catch (DomainException $e) {
+                $errors[] = $e->getMessage();
+            }
         }
-
-        $this->routineModel->addExercise($routine['id'], [
-            'name' => trim($_POST['name']),
-            'sets' => (int) $_POST['sets'],
-            'reps' => (int) $_POST['reps'],
-            'rest_seconds' => (int) $_POST['rest_seconds'],
-        ]);
-        $this->redirect($this->detailUrl($routine['id'], 'created'));
+        $this->showDetail($routine, $errors);
     }
 
-    public function deleteExercise()
+    public function moveExercise()
     {
         $this->requireValidPost();
         $routine = $this->findRoutine($_POST['id'] ?? null);
-        $exerciseId = self::toInt($_POST['exercise_id'] ?? null, 1, PHP_INT_MAX);
+        $row = self::toInt($_POST['row_id'] ?? null, 1, self::MAX_ID);
+        if ($row !== null) {
+            $this->routineModel->moveUp($routine['id'], $row);
+        }
+        $this->redirect($this->detailUrl($routine['id'], 'updated'));
+    }
 
-        if ($exerciseId !== null) {
-            $this->routineModel->deleteExercise($routine['id'], $exerciseId);
+    public function removeExercise()
+    {
+        $this->requireValidPost();
+        $routine = $this->findRoutine($_POST['id'] ?? null);
+        $row = self::toInt($_POST['row_id'] ?? null, 1, self::MAX_ID);
+        if ($row !== null) {
+            $this->routineModel->removeExercise($routine['id'], $row);
         }
         $this->redirect($this->detailUrl($routine['id'], 'deleted'));
     }
@@ -129,11 +147,6 @@ class RoutineController extends SecureController
         if (!in_array($input['level'] ?? null, self::LEVELS, true)) {
             $errors['level'] = 'Seleccione un nivel válido';
         }
-        $member = $input['member_id'] ?? '';
-        if ($member !== '' && self::toInt($member, 1, 2147483647) === null) {
-            $errors['member_id'] = 'Miembro no válido';
-        }
-
         return $errors;
     }
 
@@ -141,8 +154,11 @@ class RoutineController extends SecureController
     {
         $errors = [];
 
-        if (!self::isText($input['name'] ?? null, 100)) {
-            $errors['name'] = 'El ejercicio es requerido (máximo 100 caracteres)';
+        if (self::toInt($input['exercise_id'] ?? null, 1, self::MAX_ID) === null) {
+            $errors['exercise_id'] = 'Seleccione un ejercicio';
+        }
+        if (self::toInt($input['day'] ?? null, 1, 7) === null) {
+            $errors['day'] = 'Seleccione un día';
         }
         if (self::toInt($input['sets'] ?? null, 1, 20) === null) {
             $errors['sets'] = 'Las series deben estar entre 1 y 20';
@@ -164,22 +180,16 @@ class RoutineController extends SecureController
             return [null, $errors];
         }
 
-        $memberId = self::toInt($_POST['member_id'] ?? '', 1, 2147483647);
-        if ($memberId !== null && !$this->memberModel->getById($memberId)) {
-            return [null, ['member_id' => 'El miembro no existe']];
-        }
-
         return [[
             'name' => trim($_POST['name']),
             'goal' => trim($_POST['goal']),
             'level' => $_POST['level'],
-            'member_id' => $memberId,
         ], []];
     }
 
     private function findRoutine($id)
     {
-        $id = self::toInt($id, 1, 2147483647);
+        $id = self::toInt($id, 1, self::MAX_ID);
         $routine = $id === null ? false : $this->routineModel->getById($id);
 
         if (!$routine) {
@@ -190,13 +200,17 @@ class RoutineController extends SecureController
 
     private function showForm($routine, array $old, array $errors)
     {
-        $members = $this->memberModel->getAll();
         require_once __DIR__ . '/../views/routines/form.php';
     }
 
     private function showDetail(array $routine, array $errors)
     {
-        $exercises = $this->routineModel->getExercises($routine['id']);
+        $plan = $this->routineModel->getPlan($routine['id']);
+        $filters = ExerciseController::readFilters($_GET);
+        $results = [];
+        if ($filters['q'] !== '' || $filters['muscle'] !== '' || $filters['equipment'] !== '') {
+            [$results] = (new Exercise())->search(...array_values($filters));
+        }
         require_once __DIR__ . '/../views/routines/show.php';
     }
 

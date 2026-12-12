@@ -6,8 +6,8 @@ require_once __DIR__ . '/../controllers/RoutineController.php';
 
 final class RoutineValidationTest extends TestCase
 {
-    private const ROUTINE = ['name' => 'Fuerza', 'goal' => 'Ganar masa', 'level' => 'intermedio', 'member_id' => ''];
-    private const EXERCISE = ['name' => 'Sentadilla', 'sets' => '3', 'reps' => '10', 'rest_seconds' => '0'];
+    private const ROUTINE = ['name' => 'Fuerza', 'goal' => 'Ganar masa', 'level' => 'intermedio'];
+    private const EXERCISE = ['exercise_id' => '5', 'day' => '1', 'sets' => '3', 'reps' => '10', 'rest_seconds' => '0'];
 
     public function testAcceptsValidInput(): void
     {
@@ -29,7 +29,6 @@ final class RoutineValidationTest extends TestCase
             'nombre como arreglo' => ['name', ['x']],
             'nombre demasiado largo' => ['name', str_repeat('a', 101)],
             'nivel desconocido' => ['level', 'experto'],
-            'miembro no numérico' => ['member_id', '1 OR 1=1'],
         ];
     }
 
@@ -43,6 +42,8 @@ final class RoutineValidationTest extends TestCase
     public function invalidExercises(): array
     {
         return [
+            ['exercise_id', '1 OR 1=1'],
+            ['day', '8'],
             ['sets', '0'],
             ['reps', '201'],
             ['rest_seconds', '-1'],

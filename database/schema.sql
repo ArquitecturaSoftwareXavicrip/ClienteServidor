@@ -83,33 +83,23 @@ CREATE TABLE IF NOT EXISTS exercises (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_key ON exercises (lower(name));
 
--- Rutinas
+-- Rutinas y su plan semanal (day: 1 = lunes ... 7 = domingo)
 CREATE TABLE IF NOT EXISTS routines (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     goal VARCHAR(150) NOT NULL,
     level VARCHAR(20) NOT NULL CHECK (level IN ('principiante', 'intermedio', 'avanzado')),
-    member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS routine_exercises (
     id SERIAL PRIMARY KEY,
     routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
-    name VARCHAR(100) NOT NULL,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+    day SMALLINT NOT NULL CHECK (day BETWEEN 1 AND 7),
+    position INTEGER NOT NULL,
     sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 20),
     reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
-    rest_seconds INTEGER NOT NULL DEFAULT 60 CHECK (rest_seconds BETWEEN 0 AND 600)
+    rest_seconds INTEGER NOT NULL DEFAULT 60 CHECK (rest_seconds BETWEEN 0 AND 600),
+    UNIQUE (routine_id, day, exercise_id)
 );
-
--- Datos de ejemplo (solo si no hay rutinas)
-INSERT INTO routines (name, goal, level)
-SELECT 'Cuerpo completo', 'Acondicionamiento general', 'principiante'
-WHERE NOT EXISTS (SELECT 1 FROM routines);
-
-INSERT INTO routine_exercises (routine_id, name, sets, reps, rest_seconds)
-SELECT r.id, e.name, e.sets, e.reps, 60
-FROM routines r
-CROSS JOIN (VALUES ('Sentadilla', 3, 12), ('Press de banca', 3, 10), ('Remo con barra', 3, 10)) AS e(name, sets, reps)
-WHERE r.name = 'Cuerpo completo'
-  AND NOT EXISTS (SELECT 1 FROM routine_exercises);

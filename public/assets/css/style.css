@@ -391,3 +391,49 @@ body {
 .steps {
     margin: 1rem 0 1.5rem 1.5rem;
 }
+
+/* Plan semanal */
+.week {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.day {
+    background: var(--bg-color);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 1rem;
+}
+
+.plan-item {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.plan-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: var(--text-light);
+}
+
+.card input,
+.card select {
+    width: 100%;
+    padding: 0.35rem;
+}
+
+@media print {
+    .header,
+    .footer,
+    .no-print,
+    .day-rest {
+        display: none !important;
+    }
+}

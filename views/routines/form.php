@@ -44,20 +44,6 @@ $old = array_filter($old, 'is_scalar');
         <span class="error-message"><?php echo htmlspecialchars($errors['level'] ?? ''); ?></span>
     </div>
 
-    <div class="form-group">
-        <label for="member_id">Miembro asignado</label>
-        <select id="member_id" name="member_id">
-            <option value="">General (sin asignar)</option>
-            <?php foreach ($members as $member): ?>
-                <option value="<?php echo htmlspecialchars($member['id']); ?>"
-                    <?php echo htmlspecialchars((string) ($old['member_id'] ?? '') === (string) $member['id'] ? 'selected' : ''); ?>>
-                    <?php echo htmlspecialchars($member['name']); ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-        <span class="error-message"><?php echo htmlspecialchars($errors['member_id'] ?? ''); ?></span>
-    </div>
-
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Guardar</button>
         <a href="/index.php?controller=routine&action=index" class="btn btn-secondary">Cancelar</a>
