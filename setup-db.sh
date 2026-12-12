@@ -114,6 +114,12 @@ else
     echo -e "${RED}❌ Archivo SQL no encontrado: $SQL_FILE${NC}"
 fi
 
+# Catálogo y rutina de ejemplo del módulo de rutinas
+SEED_FILE="$SCRIPT_DIR/database/exercises_seed.sql"
+psql -U postgres -d gimnasio_db -f "$SEED_FILE" > /dev/null 2>&1 || \
+    psql -d gimnasio_db -f "$SEED_FILE" > /dev/null 2>&1 || \
+    echo -e "${YELLOW}⚠️  Ejecuta manualmente: psql -d gimnasio_db -f database/exercises_seed.sql${NC}"
+
 # Verificar tablas creadas
 echo -e "${YELLOW}[5/5] Verificando tablas...${NC}"
 TABLES=$(psql -U postgres -d gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" 2>/dev/null | tr -d ' ' || \
