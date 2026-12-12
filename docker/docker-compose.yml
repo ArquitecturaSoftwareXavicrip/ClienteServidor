@@ -1,0 +1,51 @@
+# Dos nodos en una red propia: SERVIDOR (172.30.0.10) y CLIENTE (172.30.0.20).
+# La base de datos vive en una red interna a la que el CLIENTE no tiene acceso.
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: gimnasio_db
+      POSTGRES_USER: gimnasio
+      POSTGRES_PASSWORD: ${DB_PASS:?Defina DB_PASS antes de levantar los nodos}
+    volumes:
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gimnasio -d gimnasio_db"]
+      interval: 3s
+      retries: 20
+    networks: [datos]
+
+  servidor:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_USER: gimnasio
+      DB_NAME: gimnasio_db
+      DB_PASS: ${DB_PASS}
+    ports:
+      - "8080:80" # para abrir la app desde un navegador (también desde otro equipo de la LAN)
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      datos:
+      gimnasio:
+        ipv4_address: 172.30.0.10
+
+  cliente:
+    image: curlimages/curl:8.11.1
+    command: ["sleep", "infinity"]
+    depends_on: [servidor]
+    networks:
+      gimnasio:
+        ipv4_address: 172.30.0.20
+
+networks:
+  datos:
+    internal: true
+  gimnasio:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
