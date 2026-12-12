@@ -177,6 +177,9 @@ if command -v psql &> /dev/null; then
             echo -e "${YELLOW}   Ejecuta manualmente: psql -d gimnasio_db -f $SERVIDOR_DIR/database/schema.sql${NC}"
         fi
     fi
+    # Catálogo y rutina de ejemplo del módulo de rutinas
+    $PG_CMD -d gimnasio_db -f "$SERVIDOR_DIR/database/exercises_seed.sql" > /dev/null 2>&1 \
+        || echo -e "${YELLOW}⚠️  Ejecuta manualmente: psql -d gimnasio_db -f $SERVIDOR_DIR/database/exercises_seed.sql${NC}"
     echo -e "${GREEN}✅ Base de datos configurada${NC}"
 else
     echo -e "${YELLOW}⚠️  PostgreSQL no encontrado, saltando configuración de BD${NC}"
