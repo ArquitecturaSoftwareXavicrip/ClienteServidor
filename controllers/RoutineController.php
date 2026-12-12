@@ -7,8 +7,9 @@
 
 require_once __DIR__ . '/../models/Routine.php';
 require_once __DIR__ . '/../models/Member.php';
+require_once __DIR__ . '/SecureController.php';
 
-class RoutineController
+class RoutineController extends SecureController
 {
     public const LEVELS = ['principiante', 'intermedio', 'avanzado'];
 
@@ -19,12 +20,7 @@ class RoutineController
 
     public function __construct()
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Strict']);
-        }
-        if (empty($_SESSION['csrf'])) {
-            $_SESSION['csrf'] = bin2hex(random_bytes(32));
-        }
+        parent::__construct();
         $this->routineModel = new Routine();
         $this->memberModel = new Member();
     }
@@ -161,19 +157,6 @@ class RoutineController
         return $errors;
     }
 
-    private static function isText($value, $max)
-    {
-        // Cuenta caracteres (no bytes) sin depender de la extensión mbstring
-        return is_string($value) && trim($value) !== ''
-            && preg_match('/^.{1,' . $max . '}$/us', trim($value)) === 1;
-    }
-
-    private static function toInt($value, $min, $max)
-    {
-        $int = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
-        return $int === false ? null : $int;
-    }
-
     private function readRoutine()
     {
         $errors = self::validateRoutine($_POST);
@@ -205,19 +188,6 @@ class RoutineController
         return $routine;
     }
 
-    private function requireValidPost()
-    {
-        $token = $_POST['csrf'] ?? '';
-        if (
-            $_SERVER['REQUEST_METHOD'] !== 'POST'
-            || !is_string($token)
-            || !hash_equals($_SESSION['csrf'], $token)
-        ) {
-            http_response_code(403);
-            die('Petición no autorizada');
-        }
-    }
-
     private function showForm($routine, array $old, array $errors)
     {
         $members = $this->memberModel->getAll();
@@ -233,11 +203,5 @@ class RoutineController
     private function detailUrl($id, $success)
     {
         return '/index.php?controller=routine&action=show&id=' . (int) $id . '&success=' . $success;
-    }
-
-    private function redirect($url)
-    {
-        header('Location: ' . $url);
-        exit;
     }
 }

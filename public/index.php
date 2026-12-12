@@ -63,8 +63,9 @@ try {
     $controller = new $controllerClass();
     
     // SERVIDOR: Valida que el método existe
-    if (!method_exists($controller, $action)) {
-        die('Acción no encontrada: ' . $action);
+    // Solo acciones públicas: ni métodos internos ni mágicos
+    if (strpos($action, '__') === 0 || !is_callable([$controller, $action])) {
+        die('Acción no encontrada: ' . htmlspecialchars($action));
     }
     
     // SERVIDOR: Ejecuta la acción del controlador
