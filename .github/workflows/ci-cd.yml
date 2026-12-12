@@ -29,20 +29,17 @@ jobs:
           echo "🔍 Verificando sintaxis PHP..."
           find . -name "*.php" -not -path "./vendor/*" -exec php -l {} \;
       
-      - name: Instalar PHP_CodeSniffer
+      - name: Instalar herramientas de análisis
         run: |
-          composer require --dev squizlabs/php_codesniffer
-      
+          # Versiones declaradas en composer.json (phpstan.neon es de PHPStan 1.x)
+          composer install --no-interaction --prefer-dist
+
       - name: Ejecutar PHP_CodeSniffer
         run: |
           ./vendor/bin/phpcs --standard=PSR12 --extensions=php \
             --ignore=*/vendor/*,*/node_modules/* \
             config/ models/ controllers/ public/index.php || true
         continue-on-error: true
-      
-      - name: Instalar PHPStan
-        run: |
-          composer require --dev phpstan/phpstan
       
       - name: Ejecutar PHPStan (análisis estático)
         run: |
