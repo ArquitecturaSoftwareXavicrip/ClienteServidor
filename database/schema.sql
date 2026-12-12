@@ -5,6 +5,9 @@
 -- CREATE DATABASE gimnasio_db;
 -- \c gimnasio_db;
 
+-- Extensión para impedir asignaciones con fechas cruzadas (módulo de rutinas)
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- Tabla de Miembros
 CREATE TABLE IF NOT EXISTS members (
     id SERIAL PRIMARY KEY,
@@ -102,4 +105,16 @@ CREATE TABLE IF NOT EXISTS routine_exercises (
     reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
     rest_seconds INTEGER NOT NULL DEFAULT 60 CHECK (rest_seconds BETWEEN 0 AND 600),
     UNIQUE (routine_id, day, exercise_id)
+);
+
+-- Asignaciones de rutinas a miembros: un miembro no puede tener fechas cruzadas
+CREATE TABLE IF NOT EXISTS routine_assignments (
+    id SERIAL PRIMARY KEY,
+    routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE RESTRICT,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    CHECK (end_date >= start_date),
+    CONSTRAINT routine_assignments_no_overlap
+        EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
 );

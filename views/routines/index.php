@@ -38,6 +38,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <td><?php echo htmlspecialchars($routine['exercise_count']); ?></td>
                     <td class="actions-cell">
                         <a href="/index.php?controller=routine&action=show&id=<?php echo htmlspecialchars($routine['id']); ?>" class="btn btn-sm btn-primary">Plan semanal</a>
+                        <a href="/index.php?controller=assignment&action=index&routine_id=<?php echo htmlspecialchars($routine['id']); ?>" class="btn btn-sm btn-primary">Asignar</a>
                         <a href="/index.php?controller=routine&action=edit&id=<?php echo htmlspecialchars($routine['id']); ?>" class="btn btn-sm btn-secondary">Editar</a>
                         <form method="POST" action="/index.php?controller=routine&action=delete" style="display:inline"
                               onsubmit="return confirm('¿Está seguro de eliminar esta rutina?')">
