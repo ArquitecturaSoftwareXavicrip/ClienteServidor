@@ -333,3 +333,106 @@ body {
     }
 }
 
+
+/* Módulo Alimentación - Dieta semanal (solo afecta a clases propias del módulo) */
+.form-wide {
+    max-width: none;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0 1.5rem;
+}
+
+.help-text {
+    color: var(--secondary-color);
+    font-size: 0.875rem;
+    margin: 0.25rem 0 1rem;
+}
+
+.inline-form {
+    display: inline;
+}
+
+.diet-grid-wrapper {
+    overflow-x: auto;
+}
+
+.diet-grid th,
+.diet-grid td,
+.diet-week th,
+.diet-week td {
+    padding: 0.5rem;
+    vertical-align: top;
+    min-width: 120px;
+}
+
+.diet-grid td.form-group {
+    margin-bottom: 0;
+}
+
+.diet-grid textarea,
+.diet-grid input {
+    font-size: 0.8rem;
+    padding: 0.4rem;
+    margin-bottom: 0.25rem;
+}
+
+.diet-grid .cell-error {
+    background-color: #fee2e2;
+}
+
+.diet-week tbody th,
+.diet-grid tbody th {
+    background-color: var(--bg-secondary);
+}
+
+.diet-week tfoot td,
+.diet-week tfoot th {
+    background-color: var(--bg-secondary);
+    border-top: 2px solid var(--border-color);
+}
+
+.diet-week .kcal {
+    color: var(--secondary-color);
+}
+
+.diet-week .empty-cell {
+    color: var(--border-color);
+}
+
+.diet-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.5rem 1.5rem;
+    background-color: var(--bg-color);
+    padding: 1.25rem;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.5rem;
+}
+
+.diet-summary .diet-notes {
+    grid-column: 1 / -1;
+}
+
+.badge-ok {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.badge-under {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-over {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.badge-empty {
+    background-color: var(--bg-secondary);
+    color: var(--secondary-color);
+}
