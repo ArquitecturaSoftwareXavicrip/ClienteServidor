@@ -1,13 +1,23 @@
 # Sistema de Gestión de Gimnasio - Arquitectura Cliente-Servidor con MVC
 
-[![CI/CD Pipeline](https://github.com/USERNAME/REPO/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/USERNAME/REPO/actions/workflows/ci-cd.yml)
-[![Security Scan](https://github.com/USERNAME/REPO/actions/workflows/security.yml/badge.svg)](https://github.com/USERNAME/REPO/actions/workflows/security.yml)
+[![CI/CD Pipeline](https://github.com/Camello15/ClienteServidor/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Camello15/ClienteServidor/actions/workflows/ci-cd.yml)
+[![Security Scan](https://github.com/Camello15/ClienteServidor/actions/workflows/security.yml/badge.svg)](https://github.com/Camello15/ClienteServidor/actions/workflows/security.yml)
 
 ## 📋 Descripción
 
 Aplicación web PHP que demuestra la arquitectura **Cliente-Servidor** utilizando el patrón **MVC** (Modelo-Vista-Controlador). El sistema permite gestionar miembros, clases y pagos de un gimnasio.
 
 **Incluye pipeline completo de DevSecOps con GitHub Actions** para garantizar calidad de código, seguridad y despliegue automatizado.
+
+### 🆕 Entrega del taller: "Gestionar alimentación – Dieta semanal"
+
+| Qué se agregó | Dónde verlo |
+|---------------|-------------|
+| Módulo CRUD de dietas semanales (plan por miembro + comidas de 7 días × 5 tipos) | [Módulo de dieta](#-módulo-gestionar-alimentación--dieta-semanal) |
+| Validación y lógica de negocio solo en el SERVIDOR, CSRF, prepared statements | [Seguridad del módulo](#seguridad) |
+| Despliegue en **dos nodos con IPs distintas** (cliente 172.28.0.10, servidor 172.28.0.20) | [Dos nodos con Docker](#-dos-nodos-en-una-sola-pc-docker) |
+| Credenciales por variables de entorno (`getenv`) en vez de constantes en el código | [Instalación](#2-configurar-la-base-de-datos) |
+| Pipeline DevSecOps actualizado (6 tablas, PHPStan funcionando en el CI) | [DevSecOps](#-devsecops) |
 
 ## 🏗️ Arquitectura
 
@@ -92,15 +102,26 @@ cd ClienteServidor
 
 ### 2. Configurar la base de datos
 
-Edita `config/database.php` con tus credenciales de PostgreSQL:
+`config/database.php` **no guarda credenciales**: las lee de variables de entorno con `getenv()`.
+Si una variable no existe, se usa el valor por defecto:
 
-```php
-private const DB_HOST = 'localhost';
-private const DB_NAME = 'gimnasio_db';
-private const DB_USER = 'postgres';
-private const DB_PASS = 'tu_contraseña';
-private const DB_PORT = '5432';
+| Variable | Por defecto | Descripción |
+|----------|-------------|-------------|
+| `DB_HOST` | `localhost` | Servidor PostgreSQL |
+| `DB_PORT` | `5432` | Puerto |
+| `DB_NAME` | `gimnasio_db` | Base de datos |
+| `DB_USER` | `postgres` | Usuario |
+| `DB_PASS` | *(vacía)* | Contraseña |
+
+```bash
+# Linux/macOS: defínalas en la misma terminal donde levanta el servidor PHP
+export DB_USER=postgres
+export DB_PASS='tu_contraseña'
+./run.sh
 ```
+
+En Windows use `set DB_PASS=tu_contraseña` (CMD) o `$env:DB_PASS="tu_contraseña"` (PowerShell)
+antes de `php -S`. Con Docker no necesita nada de esto (ver [Dos nodos con Docker](#-dos-nodos-en-una-sola-pc-docker)).
 
 ### 3. Crear la base de datos
 
@@ -224,6 +245,43 @@ Permite asignar a cada **miembro** un **plan de alimentación semanal**: nombre 
 diarias objetivo y notas. Cada plan tiene **comidas por día** (lunes a domingo) y **por tipo**
 (desayuno, media mañana, almuerzo, merienda, cena), con descripción y calorías aproximadas.
 
+| Lista de planes | Vista semanal con totales calculados en el servidor |
+|-----------------|-----------------------------------------------------|
+| ![Lista de planes](docs/capturas/dieta-lista.png) | ![Vista semanal](docs/capturas/dieta-semana.png) |
+
+### Flujo de una petición entre los dos nodos (crear un plan)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuario (navegador)
+    participant C as NODO 1 CLIENTE<br/>Nginx 172.28.0.10
+    participant R as NODO 2 SERVIDOR<br/>public/index.php (router)
+    participant DC as DietController
+    participant M as DietPlan / DietMeal
+    participant DB as PostgreSQL<br/>127.0.0.1 (nodo 2)
+
+    U->>C: POST /index.php?controller=diet&action=store
+    C->>R: Reenvía la petición por HTTP (proxy inverso)
+    R->>DC: store()
+    DC->>DC: Verifica POST + token CSRF y valida los datos
+    alt Datos con errores
+        DC-->>C: HTML del formulario con errores (create.php)
+        C-->>U: Respuesta HTML
+    else Datos válidos
+        DC->>M: create(plan, comidas)
+        M->>DB: BEGIN, INSERT plan + comidas (prepared statements), COMMIT
+        DB-->>M: id del plan
+        DC-->>C: 302 Location: /index.php?controller=diet&action=show&id=N
+        C-->>U: 302 (redirección, patrón PRG)
+        U->>C: GET show&id=N
+        C->>R: Reenvía por HTTP
+        R->>DC: show(): calcula totales por día vs meta
+        DC-->>C: HTML de la vista semanal (show.php)
+        C-->>U: Respuesta HTML
+    end
+```
+
 ### Rutas (todas pasan por `public/index.php`)
 
 | Método | URL | Acción |
@@ -279,6 +337,8 @@ docker compose up -d --build
   http://localhost:8080/index.php?controller=diagnostic&action=index (solo con `APP_DIAGNOSTICS=on`)
 - Detener: `docker compose down` (agregue `-v` para borrar también los datos de la BD).
 
+![Diagnóstico de nodos](docs/capturas/diagnostico-nodos.png)
+
 `config/database.php` lee `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASS` con `getenv()`
 (por defecto: `localhost`, `5432`, `gimnasio_db`, `postgres`, vacío). Para apuntar a una BD en otro
 nodo basta cambiar esas variables de entorno, sin tocar el código.
@@ -322,6 +382,19 @@ El proyecto incluye un pipeline completo de DevSecOps con GitHub Actions:
 - ✅ **Deploy**: Pipeline de despliegue automatizado
 
 Consulta `DEVSECOPS.md` para más detalles sobre el pipeline CI/CD.
+
+### Resultados actuales y advertencias conocidas
+
+Todos los jobs terminan en verde ([ver ejecuciones](https://github.com/Camello15/ClienteServidor/actions)).
+Algunos pasos usan `continue-on-error` y muestran ⚠️; estas son las causas, ya revisadas:
+
+| Paso | Qué muestra | Explicación |
+|------|-------------|-------------|
+| Database Schema Validation | ✅ 6 tablas, estructura de `diet_plans` y `diet_meals` | Verifica el schema nuevo |
+| PHPStan (nivel 5) | ✅ `[OK] No errors` | Se quitaron opciones deprecadas de `phpstan.neon`; antes PHPStan 2.x no arrancaba |
+| Funciones peligrosas | ⚠️ **falso positivo** | El grep busca `exec` y coincide con `->execute()` de PDO, que es justamente el *prepared statement* seguro. No hay `eval`, `exec()`, `system`, `shell_exec` ni `passthru` |
+| Sanitización de salidas | ⚠️ solo en vistas anteriores | `views/diets/`, `views/diagnostic/` y `views/layouts/` usan `htmlspecialchars()` en toda salida |
+| PHP_CodeSniffer (PSR-12) | ⚠️ | El código del módulo cumple PSR-12 salvo 2 reglas que todo el proyecto comparte por diseño: clases sin `namespace` (el router las instancia por nombre corto) y `require_once` en el mismo archivo que la clase |
 
 ## 🖥️ Despliegue en Dos Nodos
 
@@ -371,7 +444,8 @@ Este proyecto es educativo y está diseñado para fines de enseñanza.
 
 ## 👥 Autor
 
-@xavicrip
+- Proyecto base: @xavicrip
+- Módulo "Gestionar alimentación – Dieta semanal" y despliegue en dos nodos con Docker: @Camello15
 ---
 
 **Para más información, consulta `GUIA_ESTUDIANTE.md`**
