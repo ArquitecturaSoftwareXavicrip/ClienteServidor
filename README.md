@@ -40,15 +40,21 @@ ClienteServidor/
 ├── models/                    # Modelos - Acceso a datos
 │   ├── Member.php
 │   ├── Class.php
-│   └── Payment.php
+│   ├── Payment.php
+│   ├── DietPlan.php          # Plan de dieta semanal
+│   └── DietMeal.php          # Comidas del plan (día x tipo)
 ├── controllers/               # Controladores - Lógica de negocio
 │   ├── MemberController.php
 │   ├── ClassController.php
-│   └── PaymentController.php
+│   ├── PaymentController.php
+│   ├── DietController.php    # Alimentación - Dieta semanal
+│   └── DiagnosticController.php  # Diagnóstico de nodos (IPs)
 ├── views/                     # Vistas - Interfaz de usuario
 │   ├── members/
 │   ├── classes/
 │   ├── payments/
+│   ├── diets/                # index, create, edit, show, _form
+│   ├── diagnostic/
 │   └── layouts/
 ├── public/                    # Punto de entrada público
 │   ├── index.php             # Router principal
@@ -59,6 +65,8 @@ ClienteServidor/
 │           └── main.js
 ├── database/
 │   └── schema.sql            # Script de creación de base de datos
+├── docker/                   # Dockerfiles y nginx.conf de los dos nodos
+├── docker-compose.yml        # Simulación Cliente-Servidor en dos nodos
 ├── GUIA_ESTUDIANTE.md        # Guía paso a paso para estudiantes
 └── README.md                 # Este archivo
 ```
@@ -176,6 +184,11 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 - Relación con miembros y tipos de membresía
 - Historial de pagos
 
+### Gestionar Alimentación - Dieta Semanal
+- Listar, crear, ver, editar y eliminar planes de dieta semanales por miembro
+- Vista semanal: tabla de 7 días × 5 tipos de comida, con totales por día
+- Ver la sección [Módulo: Gestionar alimentación](#-módulo-gestionar-alimentación--dieta-semanal)
+
 ## 🔄 Flujo de Comunicación Cliente-Servidor
 
 ```
@@ -203,6 +216,75 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 8. CLIENTE (Navegador)
    ↓ Renderiza la página
 ```
+
+## 🥗 Módulo: Gestionar alimentación – Dieta semanal
+
+Permite asignar a cada **miembro** un **plan de alimentación semanal**: nombre del plan, objetivo
+(bajar de peso / ganar masa muscular / mantenimiento), lunes de inicio de la semana, calorías
+diarias objetivo y notas. Cada plan tiene **comidas por día** (lunes a domingo) y **por tipo**
+(desayuno, media mañana, almuerzo, merienda, cena), con descripción y calorías aproximadas.
+
+### Rutas (todas pasan por `public/index.php`)
+
+| Método | URL | Acción |
+|--------|-----|--------|
+| GET  | `?controller=diet&action=index` | Lista de planes |
+| GET  | `?controller=diet&action=show&id=N` | Vista semanal (7 días × tipos de comida) con totales |
+| GET  | `?controller=diet&action=create` | Formulario de nuevo plan |
+| POST | `?controller=diet&action=store` | Crea el plan y sus comidas |
+| GET  | `?controller=diet&action=edit&id=N` | Formulario de edición |
+| POST | `?controller=diet&action=update` | Actualiza el plan y reemplaza sus comidas |
+| POST | `?controller=diet&action=delete` | Elimina el plan (las comidas, en cascada) |
+
+### Cómo respeta Cliente-Servidor + MVC
+
+- **CLIENTE** (`views/diets/*`): solo HTML/CSS. Muestra los datos y envía formularios. No calcula
+  ni valida nada (la validación HTML5 es solo para comodidad del usuario).
+- **SERVIDOR – Controlador** (`DietController`): valida todo (miembro existente, campos obligatorios,
+  objetivo válido, semana que inicia en **lunes**, calorías ≥ 0, día y tipo de comida válidos, un plan
+  por miembro y semana), calcula los **totales de calorías por día** y su estado frente a la meta
+  (±10 %), y vuelve a mostrar el formulario con los errores, igual que `PaymentController`.
+- **SERVIDOR – Modelos** (`DietPlan`, `DietMeal`): acceso a datos con *prepared statements* y
+  parámetros nombrados; crear/editar se hace en **una transacción** (plan + comidas).
+- **Base de datos** (`database/schema.sql`): tablas `diet_plans` y `diet_meals`, con FKs
+  `ON DELETE CASCADE`, `CHECK` de objetivo, día, tipo, lunes y calorías, y `UNIQUE` por miembro/semana
+  y por casilla. Incluye un plan de ejemplo.
+
+### Seguridad
+
+- `store`, `update` y `delete` **solo aceptan POST** con **token CSRF** guardado en la sesión
+  (`hash_equals`). Eliminar es un formulario POST, no un enlace GET.
+- IDs y números se validan con `filter_var(..., FILTER_VALIDATE_INT)`; toda salida usa `htmlspecialchars()`.
+- Las redirecciones usan rutas relativas al host (`Location: /index.php?...`), así que funcionan
+  igual si se entra por el proxy del nodo cliente o directamente al nodo servidor.
+
+## 🐳 Dos nodos en una sola PC (Docker)
+
+```
+Navegador ─► localhost:8080 ─► NODO 1 CLIENTE 172.28.0.10 (Nginx: /assets + proxy inverso)
+                                        │ HTTP
+                                        ▼
+                                  NODO 2 SERVIDOR 172.28.0.20
+                                    ├─ servidor-web: Apache + PHP (MVC)
+                                    └─ servidor-bd:  PostgreSQL (127.0.0.1:5432, misma IP)
+```
+
+```bash
+cp .env.example .env            # y cambie DB_PASS
+docker compose up -d --build
+```
+
+- Módulo de dieta: http://localhost:8080/index.php?controller=diet&action=index
+- Diagnóstico de nodos (muestra `SERVER_ADDR` = 172.28.0.20 y `REMOTE_ADDR` = 172.28.0.10):
+  http://localhost:8080/index.php?controller=diagnostic&action=index (solo con `APP_DIAGNOSTICS=on`)
+- Detener: `docker compose down` (agregue `-v` para borrar también los datos de la BD).
+
+`config/database.php` lee `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASS` con `getenv()`
+(por defecto: `localhost`, `5432`, `gimnasio_db`, `postgres`, vacío). Para apuntar a una BD en otro
+nodo basta cambiar esas variables de entorno, sin tocar el código.
+
+> El `schema.sql` se aplica solo cuando el volumen de la BD está vacío. Si cambia el esquema, ejecute
+> `docker compose down -v` y vuelva a levantar.
 
 ## 🛠️ Tecnologías Utilizadas
 
@@ -269,7 +351,7 @@ Consulta `DESPLIEGUE_DOS_NODOS.md` para instrucciones completas de configuració
 ### Error de conexión a la base de datos
 - **Linux/macOS**: Verifica que PostgreSQL esté ejecutándose (`pg_isready`)
 - **Windows**: Verifica el servicio PostgreSQL en "Services" (`services.msc`)
-- Confirma las credenciales en `config/database.php`
+- Confirma las variables de entorno `DB_HOST`, `DB_USER`, `DB_PASS`... (las lee `config/database.php`)
 - Asegúrate de que la base de datos `gimnasio_db` exista
 - **Windows**: Verifica que la extensión `pdo_pgsql` esté habilitada en `php.ini`
 
