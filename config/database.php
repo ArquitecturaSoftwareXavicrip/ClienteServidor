@@ -25,8 +25,14 @@ class Database {
      */
     private function __construct() {
         try {
-            $dsn = "pgsql:host=" . self::DB_HOST . ";port=" . self::DB_PORT . ";dbname=" . self::DB_NAME;
-            $this->connection = new PDO($dsn, self::DB_USER, self::DB_PASS, [
+            $host = getenv('DB_HOST') !== false ? (string) getenv('DB_HOST') : self::DB_HOST;
+            $port = getenv('DB_PORT') !== false ? (string) getenv('DB_PORT') : self::DB_PORT;
+            $dbname = getenv('DB_NAME') !== false ? (string) getenv('DB_NAME') : self::DB_NAME;
+            $user = getenv('DB_USER') !== false ? (string) getenv('DB_USER') : self::DB_USER;
+            $pass = getenv('DB_PASS') !== false ? (string) getenv('DB_PASS') : self::DB_PASS;
+
+            $dsn = "pgsql:host=" . $host . ";port=" . $port . ";dbname=" . $dbname;
+            $this->connection = new PDO($dsn, $user, $pass, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false

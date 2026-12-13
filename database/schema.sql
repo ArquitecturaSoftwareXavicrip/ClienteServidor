@@ -69,3 +69,160 @@ INSERT INTO classes (name, instructor, schedule_time, schedule_days, capacity, d
     ('Pilates', 'Laura Sánchez', '10:00:00', 'Lunes, Miércoles, Viernes', 18, 'Clase de pilates para fortalecimiento')
 ON CONFLICT DO NOTHING;
 
+-- ============================================================================
+-- Módulo: Gestión de Rutinas de Ejercicios (SERVIDOR - PostgreSQL)
+-- ============================================================================
+
+-- Tabla de Rutinas de Ejercicios
+CREATE TABLE IF NOT EXISTS routines (
+    id SERIAL PRIMARY KEY,
+    member_id INTEGER NULL REFERENCES members(id) ON DELETE SET NULL,
+    name VARCHAR(100) NOT NULL,
+    goal VARCHAR(50) NOT NULL CHECK (
+        goal IN ('Fuerza', 'Hipertrofia', 'Pérdida de peso', 'Resistencia', 'Flexibilidad', 'General')
+    ),
+    difficulty VARCHAR(20) NOT NULL CHECK (
+        difficulty IN ('Principiante', 'Intermedio', 'Avanzado')
+    ),
+    duration_minutes INTEGER NOT NULL CHECK (duration_minutes BETWEEN 1 AND 300),
+    frequency VARCHAR(100) NOT NULL,
+    description TEXT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de Ejercicios por Rutina (dependiente de routines)
+CREATE TABLE IF NOT EXISTS routine_exercises (
+    id SERIAL PRIMARY KEY,
+    routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    muscle_group VARCHAR(50) NOT NULL CHECK (
+        muscle_group IN ('Pecho', 'Espalda', 'Piernas', 'Hombros', 'Brazos', 'Core', 'Cardio', 'Cuerpo completo')
+    ),
+    sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 50),
+    reps VARCHAR(50) NOT NULL,
+    rest_seconds INTEGER NULL CHECK (
+        rest_seconds IS NULL OR (rest_seconds >= 0 AND rest_seconds <= 600)
+    ),
+    exercise_order INTEGER NOT NULL DEFAULT 1 CHECK (exercise_order >= 1),
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Índices para consultas y filtros del módulo de rutinas
+CREATE INDEX IF NOT EXISTS idx_routines_member_id ON routines(member_id);
+CREATE INDEX IF NOT EXISTS idx_routines_difficulty_status ON routines(difficulty, status);
+CREATE INDEX IF NOT EXISTS idx_routine_exercises_routine_id ON routine_exercises(routine_id, exercise_order);
+
+-- Datos semilla idempotentes para rutinas de ejemplo
+INSERT INTO routines (member_id, name, goal, difficulty, duration_minutes, frequency, description, status)
+SELECT NULL, 'Fuerza Base Cuerpo Completo', 'Fuerza', 'Principiante', 45,
+       'Lunes, Miércoles, Viernes',
+       'Rutina general de adaptación neuromuscular y técnica básica.',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM routines WHERE name = 'Fuerza Base Cuerpo Completo'
+);
+
+INSERT INTO routines (member_id, name, goal, difficulty, duration_minutes, frequency, description, status)
+SELECT (SELECT id FROM members WHERE email = 'juan.perez@email.com' LIMIT 1),
+       'Hipertrofia Tren Superior', 'Hipertrofia', 'Intermedio', 60,
+       'Martes, Jueves',
+       'Plan enfocado en desarrollo muscular de pecho, espalda y hombros.',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM routines WHERE name = 'Hipertrofia Tren Superior'
+);
+
+INSERT INTO routines (member_id, name, goal, difficulty, duration_minutes, frequency, description, status)
+SELECT NULL, 'Acondicionamiento Metabólico', 'Pérdida de peso', 'Avanzado', 40,
+       'Lunes, Jueves, Sábado',
+       'Circuito de alta demanda cardiovascular y gasto calórico.',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM routines WHERE name = 'Acondicionamiento Metabólico'
+);
+
+-- Datos semilla idempotentes para ejercicios de ejemplo
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Sentadilla con peso corporal', 'Piernas', 3, '12-15 reps', 60, 1,
+       'Mantener espalda neutra y descenso controlado.'
+FROM (SELECT id FROM routines WHERE name = 'Fuerza Base Cuerpo Completo' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Sentadilla con peso corporal'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Flexiones de pecho', 'Pecho', 3, '8-12 reps', 60, 2,
+       'Apoyar rodillas si es necesario para conservar técnica.'
+FROM (SELECT id FROM routines WHERE name = 'Fuerza Base Cuerpo Completo' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Flexiones de pecho'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Plancha abdominal', 'Core', 3, '30 seg', 45, 3,
+       'Alinear hombros, cadera y tobillos sin arquear zona lumbar.'
+FROM (SELECT id FROM routines WHERE name = 'Fuerza Base Cuerpo Completo' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Plancha abdominal'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Press de banca con barra', 'Pecho', 4, '8-10 reps', 90, 1,
+       'Controlar fase excéntrica de 2 segundos.'
+FROM (SELECT id FROM routines WHERE name = 'Hipertrofia Tren Superior' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Press de banca con barra'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Remo con mancuerna', 'Espalda', 4, '10-12 reps', 75, 2,
+       'Evitar rotación excesiva del torso.'
+FROM (SELECT id FROM routines WHERE name = 'Hipertrofia Tren Superior' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Remo con mancuerna'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Press militar con mancuernas', 'Hombros', 3, '10 reps', 75, 3,
+       'Activar abdomen para proteger zona lumbar.'
+FROM (SELECT id FROM routines WHERE name = 'Hipertrofia Tren Superior' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Press militar con mancuernas'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Burpees', 'Cuerpo completo', 4, '15 reps', 45, 1,
+       'Mantener ritmo constante durante todo el bloque.'
+FROM (SELECT id FROM routines WHERE name = 'Acondicionamiento Metabólico' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Burpees'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Kettlebell Swing', 'Piernas', 4, '20 reps', 45, 2,
+       'Impulsar desde la bisagra de cadera, no con los brazos.'
+FROM (SELECT id FROM routines WHERE name = 'Acondicionamiento Metabólico' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Kettlebell Swing'
+);
+
+INSERT INTO routine_exercises (routine_id, name, muscle_group, sets, reps, rest_seconds, exercise_order, notes)
+SELECT r.id, 'Salto de cuerda', 'Cardio', 4, '60 seg', 30, 3,
+       'Aterrizar suave sobre metatarso.'
+FROM (SELECT id FROM routines WHERE name = 'Acondicionamiento Metabólico' ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM routine_exercises re
+    WHERE re.routine_id = r.id AND re.name = 'Salto de cuerda'
+);
+
+

@@ -1,0 +1,8 @@
+.git
+.agents
+.specify
+specs
+vendor
+*.log
+.DS_Store
+Thumbs.db
