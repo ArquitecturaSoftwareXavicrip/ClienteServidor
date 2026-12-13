@@ -43,7 +43,8 @@ $controllers = [
     'member' => 'MemberController',
     'class' => 'ClassController',
     'payment' => 'PaymentController',
-    'diet' => 'DietController'
+    'diet' => 'DietController',
+    'diagnostic' => 'DiagnosticController'
 ];
 
 // SERVIDOR: Valida que el controlador existe

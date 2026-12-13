@@ -436,3 +436,18 @@ body {
     background-color: var(--bg-secondary);
     color: var(--secondary-color);
 }
+
+/* Página de diagnóstico de nodos */
+.diag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 1rem 2rem;
+}
+
+.diag-grid h3 {
+    margin-bottom: 0.5rem;
+}
+
+.ip-badge {
+    font-size: 1.1rem;
+    padding: 0.3rem 0.9rem;
+}
