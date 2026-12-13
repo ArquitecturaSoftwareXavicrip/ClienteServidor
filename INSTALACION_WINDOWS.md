@@ -128,13 +128,19 @@ cd ClienteServidor
 
 ### 3.2. Configurar Base de Datos
 
-1. **Editar `config/database.php`:**
-   ```php
-   private const DB_HOST = 'localhost';
-   private const DB_NAME = 'gimnasio_db';
-   private const DB_USER = 'postgres';
-   private const DB_PASS = 'tu_contraseña_aqui';  // La que configuraste
-   private const DB_PORT = '5432';
+1. **Definir la contraseña como variable de entorno** (no se edita `config/database.php`,
+   que la lee con `getenv()`; por defecto usa `localhost`, `5432`, `gimnasio_db` y `postgres`):
+   ```cmd
+   :: CMD, en la misma ventana donde ejecutará php -S
+   set DB_PASS=tu_contraseña_aqui
+   ```
+   ```powershell
+   # PowerShell
+   $env:DB_PASS = "tu_contraseña_aqui"
+   ```
+   Con **XAMPP/WAMP** (Apache), agregue en `httpd.conf` o en el VirtualHost:
+   ```apache
+   SetEnv DB_PASS "tu_contraseña_aqui"
    ```
 
 2. **Crear la base de datos:**
