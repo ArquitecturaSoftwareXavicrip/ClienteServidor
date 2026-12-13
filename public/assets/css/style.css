@@ -355,6 +355,12 @@ body {
     display: inline;
 }
 
+.inline-form .btn {
+    font-family: inherit;
+    line-height: inherit;
+    vertical-align: middle;
+}
+
 .diet-grid-wrapper {
     overflow-x: auto;
 }

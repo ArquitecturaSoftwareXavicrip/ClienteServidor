@@ -18,6 +18,27 @@ Esta guía explica cómo configurar la aplicación con el **CLIENTE** y el **SER
 └─────────────────────────────────┘         └─────────────────────────────────┘
 ```
 
+## 🐳 Opción rápida: simular los dos nodos en una sola PC
+
+Si no tiene dos máquinas, `docker-compose.yml` levanta los dos nodos con IPs fijas en una red Docker:
+
+| Nodo | IP | Contenido |
+|------|----|-----------|
+| NODO 1 – CLIENTE | `172.28.0.10` | Nginx: sirve `/assets` y reenvía (proxy inverso) el resto al servidor |
+| NODO 2 – SERVIDOR | `172.28.0.20` | Apache + PHP (MVC) y PostgreSQL en la misma IP |
+
+```bash
+cp .env.example .env      # y cambie DB_PASS
+docker compose up -d --build
+```
+
+Abra http://localhost:8080/index.php?controller=diagnostic&action=index: muestra `SERVER_ADDR`
+(172.28.0.20) y `REMOTE_ADDR` (172.28.0.10), la prueba de que la petición cruzó de un nodo a otro.
+
+> Por qué un proxy inverso y no el `client.js` de `deploy-cliente.sh`: con proxy, el navegador ve un
+> solo origen (no hace falta CORS), las cookies de sesión (token CSRF) funcionan y las redirecciones
+> `Location: /index.php?...` del servidor siguen siendo válidas.
+
 ## 🎯 Componentes por Nodo
 
 ### NODO 1: CLIENTE (Frontend)
@@ -331,23 +352,25 @@ host    all             all             192.168.1.20/32         md5
 
 ### Paso 6: Actualizar configuración de base de datos
 
-**Archivo: `config/database.php`**
+`config/database.php` **no se edita**: lee `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASS`
+con `getenv()`. Se definen en el entorno del NODO 2, así las credenciales no quedan en el código y la BD
+puede estar en otra IP sin modificar nada.
 
-```php
-<?php
-class Database {
-    private static $instance = null;
-    private $connection;
-    
-    // Configuración para NODO 2 (SERVIDOR)
-    private const DB_HOST = 'localhost';  // PostgreSQL en el mismo nodo
-    private const DB_NAME = 'gimnasio_db';
-    private const DB_USER = 'gimnasio_user';
-    private const DB_PASS = 'contraseña_segura';
-    private const DB_PORT = '5432';
-    
-    // ... resto del código igual ...
-}
+**PHP-FPM** (`/etc/php/8.1/fpm/pool.d/www.conf`; FPM limpia el entorno, por eso se declaran aquí):
+
+```ini
+env[DB_HOST] = localhost
+env[DB_NAME] = gimnasio_db
+env[DB_USER] = gimnasio_user
+env[DB_PASS] = contraseña_segura
+```
+
+**Apache (mod_php)**, dentro del VirtualHost:
+
+```apache
+SetEnv DB_HOST localhost
+SetEnv DB_USER gimnasio_user
+SetEnv DB_PASS contraseña_segura
 ```
 
 ## 🚀 Pasos de Despliegue Rápido
