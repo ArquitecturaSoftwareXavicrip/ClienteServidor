@@ -78,7 +78,7 @@ El módulo se construyó siguiendo el flujo completo de **Spec Kit** (`1.4.5.dev
 - `views/routines/exercise_edit.php` *(creado)*: Formulario para editar un ejercicio existente.
 
 #### Contenedores y Documentación
-- `Dockerfile`, `docker-compose.yml`, `.dockerignore` *(creados)*: Entorno reproducible con `PHP 8.1` + `PostgreSQL 14`.
+- `Dockerfile`, `docker-compose.yml`, `docker/nginx-cliente.conf`, `.dockerignore` *(creados)*: Entorno distribuido en 2 nodos (`Nodo 1 Cliente Nginx` en `10.28.0.10`, `Nodo 2 Servidor PHP` en `10.28.0.20` + `PostgreSQL 14` en `10.28.0.21`).
 - `Modulo_Rutinas_Ejercicios.md` *(creado)*: Este documento resumen.
 - `.specify/`, `.agents/` y `specs/001-exercise-routines/` *(creados)*: Artefactos de Spec Kit y especificación completa.
 
@@ -122,19 +122,26 @@ Todas las rutas ingresan por `/index.php?controller=routine&action=<accion>`:
 
 ---
 
-## 6. Ejecución Local con Docker
+## 6. Ejecución Local en Dos Nodos con Docker (`DESPLIEGUE_DOS_NODOS.md`)
 
-El proyecto puede levantarse completo (servidor PHP 8.1 con `pdo_pgsql` + PostgreSQL 14 con `schema.sql` precargado) con un solo comando:
+El proyecto puede levantarse completo simulando la arquitectura distribuida en dos nodos sobre una red Docker dedicada (`10.28.0.0/24`) con un solo comando:
+
+| Nodo | Contenedor | Rol | IP Interna | Puerto Host |
+|------|------------|-----|------------|-------------|
+| **Nodo 1 (Cliente)** | `gimnasio-cliente` (`nginx:alpine`) | Sirve assets estáticos (`/assets/`) y envía peticiones HTTP al Servidor | `10.28.0.10` | `8082` |
+| **Nodo 2 (Servidor)** | `gimnasio-servidor` (`PHP 8.1`) | Ejecuta router, controladores, modelos y genera HTML | `10.28.0.20` | `8000` |
+| **BD (Nodo 2)** | `gimnasio-db` (`postgres:14`) | Persistencia relacional con `schema.sql` precargado | `10.28.0.21` | `5432` |
 
 ```bash
 # Construir e iniciar los contenedores en segundo plano
 docker compose up -d --build
 
-# Verificar estado de los servicios
+# Verificar estado e IPs asignadas de ambos nodos
 docker compose ps
+docker inspect -f '{{.Name}} -> {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' gimnasio-cliente gimnasio-servidor gimnasio-db
 
-# Ver logs en tiempo real
-docker compose logs -f
+# Ver logs en tiempo real del Nodo Servidor (muestra peticiones desde 10.28.0.10)
+docker compose logs -f servidor
 
 # Detener los contenedores (conserva los datos en el volumen pgdata)
 docker compose down
@@ -143,9 +150,9 @@ docker compose down
 docker compose down -v && docker compose up -d --build
 ```
 
-URLs locales disponibles una vez iniciado:
-- **Aplicación principal**: `http://localhost:8000/index.php`
-- **Módulo de Rutinas**: `http://localhost:8000/index.php?controller=routine&action=index`
+URLs locales disponibles accediendo a través del **Nodo 1 (Cliente)**:
+- **Aplicación principal**: `http://localhost:8082/index.php`
+- **Módulo de Rutinas**: `http://localhost:8082/index.php?controller=routine&action=index`
 
 ---
 
