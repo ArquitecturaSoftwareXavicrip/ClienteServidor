@@ -1,0 +1,105 @@
+# Simulación de DOS NODOS en una sola PC (Arquitectura Cliente-Servidor)
+#
+#   Navegador ──► localhost:8080 ──► NODO 1 CLIENTE (172.28.0.10, Nginx)
+#                                          │ HTTP (proxy inverso)
+#                                          ▼
+#                                    NODO 2 SERVIDOR (172.28.0.20)
+#                                      ├─ servidor-web: Apache + PHP (MVC)
+#                                      └─ servidor-bd:  PostgreSQL (misma IP, 127.0.0.1:5432)
+#
+# Uso:  cp .env.example .env   (y cambie DB_PASS)
+#       docker compose up -d --build
+#       http://localhost:8080/index.php?controller=diet&action=index
+#       http://localhost:8080/index.php?controller=diagnostic&action=index
+
+name: gimnasio-dos-nodos
+
+services:
+  # ---------------- NODO 2: SERVIDOR ----------------
+  # "Máquina" del nodo servidor: solo aporta la IP 172.28.0.20 (como un Pod de Kubernetes).
+  # La web (Apache + PHP) y PostgreSQL se ejecutan "dentro" de esta máquina compartiendo su red,
+  # igual que en un servidor físico donde PHP habla con PostgreSQL por 127.0.0.1.
+  nodo-servidor:
+    image: alpine:3.20
+    container_name: gimnasio-nodo-servidor
+    hostname: nodo-servidor
+    command: ["sleep", "infinity"]
+    init: true
+    networks:
+      red_gimnasio:
+        ipv4_address: 172.28.0.20
+    restart: unless-stopped
+
+  # Apache + PHP (aplicación MVC) del NODO 2
+  servidor-web:
+    build:
+      context: .
+      dockerfile: docker/servidor/Dockerfile
+    container_name: gimnasio-nodo-servidor-web
+    network_mode: "service:nodo-servidor"
+    depends_on:
+      nodo-servidor:
+        condition: service_started
+        restart: true
+    environment:
+      # config/database.php lee estos valores con getenv()
+      DB_HOST: 127.0.0.1          # PostgreSQL corre en este mismo nodo
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-gimnasio_db}
+      DB_USER: ${DB_USER:-gimnasio_user}
+      DB_PASS: ${DB_PASS:?Defina DB_PASS en el archivo .env (copie .env.example)}
+      APP_DIAGNOSTICS: "on"
+    restart: unless-stopped
+
+  # PostgreSQL del NODO 2 (misma IP que la web)
+  servidor-bd:
+    image: postgres:16-alpine
+    container_name: gimnasio-nodo-servidor-bd
+    network_mode: "service:nodo-servidor"
+    depends_on:
+      nodo-servidor:
+        condition: service_started
+        restart: true
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gimnasio_db}
+      POSTGRES_USER: ${DB_USER:-gimnasio_user}
+      POSTGRES_PASSWORD: ${DB_PASS:?Defina DB_PASS en el archivo .env (copie .env.example)}
+    volumes:
+      # Se ejecuta solo la primera vez (volumen vacío)
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - datos_bd:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------- NODO 1: CLIENTE ----------------
+  nodo-cliente:
+    build:
+      context: .
+      dockerfile: docker/cliente/Dockerfile
+    container_name: gimnasio-nodo-cliente
+    hostname: nodo-cliente
+    environment:
+      SERVIDOR_IP: 172.28.0.20      # IP del NODO 2
+      SERVIDOR_PUERTO: "80"
+    ports:
+      - "8080:80"                    # Único punto de entrada publicado en su PC
+    depends_on:
+      - nodo-servidor
+    networks:
+      red_gimnasio:
+        ipv4_address: 172.28.0.10
+    restart: unless-stopped
+
+networks:
+  red_gimnasio:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  datos_bd:
