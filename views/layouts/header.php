@@ -30,7 +30,7 @@
                     'updated' => 'Registro actualizado exitosamente',
                     'deleted' => 'Registro eliminado exitosamente'
                 ];
-                echo $messages[$_GET['success']] ?? 'Operación exitosa';
+                echo htmlspecialchars($messages[$_GET['success']] ?? 'Operación exitosa');
                 ?>
             </div>
         <?php endif; ?>
@@ -43,7 +43,7 @@
                     'delete_failed' => 'Error al eliminar el registro',
                     'invalid_request' => 'Solicitud no válida o expirada. Intente nuevamente'
                 ];
-                echo $messages[$_GET['error']] ?? 'Ha ocurrido un error';
+                echo htmlspecialchars($messages[$_GET['error']] ?? 'Ha ocurrido un error');
                 ?>
             </div>
         <?php endif; ?>
