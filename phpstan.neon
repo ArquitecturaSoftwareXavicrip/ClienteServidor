@@ -6,7 +6,5 @@ parameters:
         - controllers
     excludePaths:
         - */vendor/*
-    checkMissingIterableValueType: false
-    checkGenericClassInNonGenericObjectType: false
 
  

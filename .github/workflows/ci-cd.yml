@@ -159,8 +159,8 @@ jobs:
       - name: Verificar tablas creadas
         run: |
           TABLES=$(PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" | tr -d ' ')
-          if [ "$TABLES" -lt 4 ]; then
-            echo "❌ Error: Se esperaban al menos 4 tablas, se encontraron $TABLES"
+          if [ "$TABLES" -lt 6 ]; then
+            echo "❌ Error: Se esperaban al menos 6 tablas, se encontraron $TABLES"
             exit 1
           fi
           echo "✅ Se encontraron $TABLES tablas"
@@ -171,6 +171,8 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d members"
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d classes"
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d payments"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d diet_plans"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d diet_meals"
 
   # Job 4: Pruebas Unitarias (si existen)
   unit-tests:
