@@ -8,7 +8,11 @@
 
 require_once __DIR__ . '/../models/Class.php';
 
+require_once __DIR__ . '/CsrfProtection.php';
+
 class ClassController {
+    use CsrfProtection;
+
     private $classModel;
     
     public function __construct() {
@@ -23,6 +27,7 @@ class ClassController {
         $classes = $this->classModel->getAll();
         
         // SERVIDOR: Genera respuesta HTML para el CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/classes/index.php';
     }
     
@@ -31,6 +36,7 @@ class ClassController {
      */
     public function create() {
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/classes/create.php';
     }
     
@@ -38,6 +44,9 @@ class ClassController {
      * Maneja la petición POST del CLIENTE para crear una nueva clase
      */
     public function store() {
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('class');
+
         // SERVIDOR: Valida datos recibidos del CLIENTE
         $errors = $this->validate($_POST);
         
@@ -51,6 +60,7 @@ class ClassController {
         }
         
         // SERVIDOR: Devuelve formulario con errores al CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/classes/create.php';
     }
     
@@ -58,7 +68,7 @@ class ClassController {
      * Maneja la petición GET del CLIENTE para mostrar formulario de edición
      */
     public function edit() {
-        $id = $_GET['id'] ?? null;
+        $id = $this->intParam($_GET['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=class&action=index&error=not_found');
@@ -74,6 +84,7 @@ class ClassController {
         }
         
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/classes/edit.php';
     }
     
@@ -81,7 +92,10 @@ class ClassController {
      * Maneja la petición POST del CLIENTE para actualizar una clase
      */
     public function update() {
-        $id = $_POST['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('class');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=class&action=index&error=not_found');
@@ -102,6 +116,7 @@ class ClassController {
         
         // SERVIDOR: Devuelve formulario con errores
         $class = $this->classModel->getById($id);
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/classes/edit.php';
     }
     
@@ -109,7 +124,10 @@ class ClassController {
      * Maneja la petición GET del CLIENTE para eliminar una clase
      */
     public function delete() {
-        $id = $_GET['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('class');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if ($id) {
             // SERVIDOR: Elimina de la base de datos

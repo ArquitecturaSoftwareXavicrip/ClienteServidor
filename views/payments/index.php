@@ -38,7 +38,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <td><?php echo htmlspecialchars($payment['member_name']); ?></td>
                     <td><?php echo htmlspecialchars($payment['member_email']); ?></td>
                     <td><?php echo htmlspecialchars($payment['membership_type_name']); ?></td>
-                    <td>$<?php echo number_format($payment['amount'], 2); ?></td>
+                    <td>$<?php echo htmlspecialchars((string) (number_format($payment['amount'], 2))); ?></td>
                     <td><?php echo htmlspecialchars($payment['payment_date']); ?></td>
                     <td><?php echo htmlspecialchars($payment['payment_method']); ?></td>
                 </tr>

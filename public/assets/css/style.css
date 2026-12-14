@@ -333,3 +333,153 @@ body {
     }
 }
 
+
+/* Módulo Alimentación - Dieta semanal (solo afecta a clases propias del módulo) */
+.form-wide {
+    max-width: none;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0 1.5rem;
+}
+
+.help-text {
+    color: var(--secondary-color);
+    font-size: 0.875rem;
+    margin: 0.25rem 0 1rem;
+}
+
+.inline-form {
+    display: inline;
+}
+
+.inline-form .btn {
+    font-family: inherit;
+    line-height: inherit;
+    vertical-align: middle;
+}
+
+.diet-grid-wrapper {
+    overflow-x: auto;
+}
+
+.diet-grid th,
+.diet-grid td,
+.diet-week th,
+.diet-week td {
+    padding: 0.5rem;
+    vertical-align: top;
+    min-width: 120px;
+}
+
+.diet-grid td.form-group {
+    margin-bottom: 0;
+}
+
+.diet-grid textarea,
+.diet-grid input {
+    font-size: 0.8rem;
+    padding: 0.4rem;
+    margin-bottom: 0.25rem;
+}
+
+.diet-grid .cell-error {
+    background-color: #fee2e2;
+}
+
+.diet-week tbody th,
+.diet-grid tbody th {
+    background-color: var(--bg-secondary);
+}
+
+.diet-week tfoot td,
+.diet-week tfoot th {
+    background-color: var(--bg-secondary);
+    border-top: 2px solid var(--border-color);
+}
+
+.diet-week .kcal {
+    color: var(--secondary-color);
+}
+
+.diet-week .empty-cell {
+    color: var(--border-color);
+}
+
+.diet-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.5rem 1.5rem;
+    background-color: var(--bg-color);
+    padding: 1.25rem;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.5rem;
+}
+
+.diet-summary .diet-notes {
+    grid-column: 1 / -1;
+}
+
+.badge-ok {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.badge-under {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-over {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.badge-empty {
+    background-color: var(--bg-secondary);
+    color: var(--secondary-color);
+}
+
+/* Página de diagnóstico de nodos */
+.diag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 1rem 2rem;
+}
+
+.diag-grid h3 {
+    margin-bottom: 0.5rem;
+}
+
+.ip-badge {
+    font-size: 1.1rem;
+    padding: 0.3rem 0.9rem;
+}
+
+/* Indicadores calculados por el SERVIDOR (módulos Servicios, Casilleros, Rutinas, Accesos, Productos) */
+.crud-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.crud-summary-item {
+    background: white;
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+}
+
+.crud-summary-item span {
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.form-group-wide {
+    grid-column: 1 / -1;
+}

@@ -61,16 +61,36 @@ Si no aparece `pdo_pgsql`, necesitas instalarlo:
 
 ## Paso 2: Configurar la Base de Datos
 
-### 2.1. Editar configuración de conexión
+### 2.1. Configurar la conexión (variables de entorno)
 
-Abre el archivo `config/database.php` y modifica estas líneas según tu configuración:
+`config/database.php` **no guarda credenciales**: las lee de variables de entorno con `getenv()`.
+Si una variable no existe, se usa el valor por defecto:
 
-```php
-private const DB_HOST = 'localhost';      // Tu servidor PostgreSQL
-private const DB_NAME = 'gimnasio_db';    // Nombre de la base de datos
-private const DB_USER = 'postgres';        // Tu usuario de PostgreSQL
-private const DB_PASS = 'tu_contraseña';  // Tu contraseña de PostgreSQL
-private const DB_PORT = '5432';            // Puerto (por defecto 5432)
+| Variable | Por defecto | Descripción |
+|----------|-------------|-------------|
+| `DB_HOST` | `localhost` | Servidor PostgreSQL |
+| `DB_PORT` | `5432` | Puerto |
+| `DB_NAME` | `gimnasio_db` | Base de datos |
+| `DB_USER` | `postgres` | Usuario |
+| `DB_PASS` | *(vacía)* | Contraseña |
+
+```bash
+# Linux/macOS: defínalas en la misma terminal donde levanta el servidor PHP
+export DB_USER=postgres
+export DB_PASS='tu_contraseña'
+./run.sh
+```
+
+```cmd
+:: Windows CMD
+set DB_PASS=tu_contraseña
+php -S localhost:8000
+```
+
+```powershell
+# Windows PowerShell
+$env:DB_PASS = "tu_contraseña"
+php -S localhost:8000
 ```
 
 **Nota Windows**: Si instalaste PostgreSQL con el instalador estándar, el usuario por defecto es `postgres` y la contraseña es la que configuraste durante la instalación.

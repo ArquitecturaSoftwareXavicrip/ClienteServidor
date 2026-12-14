@@ -1,0 +1,28 @@
+# DOS COMPUTADORES REALES - Computador del NODO CLIENTE (Nginx, sin PHP ni base de datos)
+#
+#   Navegador ──► ESTE PC :8080 (Nginx) ──HTTP por la red local──► PC servidor :8081
+#
+# Uso (en el computador cliente, p. ej. Windows con Docker Desktop, en PowerShell):
+#   $env:SERVIDOR_IP="192.168.1.50"      # IP del computador SERVIDOR
+#   $env:NODO_CLIENTE_IP="192.168.1.60"  # IP de ESTE computador (ipconfig)
+#   docker compose -f docker-compose.cliente.yml up -d --build
+#   Abra:  http://localhost:8080/index.php?controller=diagnostic&action=index
+
+name: gimnasio-cliente
+
+services:
+  nodo-cliente:
+    build:
+      context: .
+      dockerfile: docker/cliente/Dockerfile
+    container_name: gimnasio-cliente
+    hostname: nodo-cliente
+    environment:
+      SERVIDOR_IP: ${SERVIDOR_IP:?Defina SERVIDOR_IP con la IP del computador servidor}
+      SERVIDOR_PUERTO: ${SERVIDOR_PUERTO:-8081}
+      SERVIDOR_ESQUEMA: ${SERVIDOR_ESQUEMA:-http}
+      SERVIDOR_HOST: ${SERVIDOR_HOST:-$$http_host}
+      NODO_CLIENTE_IP: ${NODO_CLIENTE_IP:-0.0.0.0}
+    ports:
+      - "8080:80"
+    restart: unless-stopped

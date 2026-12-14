@@ -9,7 +9,11 @@
 require_once __DIR__ . '/../models/Payment.php';
 require_once __DIR__ . '/../models/Member.php';
 
+require_once __DIR__ . '/CsrfProtection.php';
+
 class PaymentController {
+    use CsrfProtection;
+
     private $paymentModel;
     private $memberModel;
     
@@ -26,6 +30,7 @@ class PaymentController {
         $payments = $this->paymentModel->getAll();
         
         // SERVIDOR: Genera respuesta HTML para el CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/payments/index.php';
     }
     
@@ -38,6 +43,7 @@ class PaymentController {
         $membershipTypes = $this->paymentModel->getMembershipTypes();
         
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/payments/create.php';
     }
     
@@ -45,6 +51,9 @@ class PaymentController {
      * Maneja la petición POST del CLIENTE para crear un nuevo pago
      */
     public function store() {
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('payment');
+
         // SERVIDOR: Valida datos recibidos del CLIENTE
         $errors = $this->validate($_POST);
         
@@ -60,6 +69,7 @@ class PaymentController {
         // SERVIDOR: Devuelve formulario con errores al CLIENTE
         $members = $this->memberModel->getAll();
         $membershipTypes = $this->paymentModel->getMembershipTypes();
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/payments/create.php';
     }
     
@@ -69,12 +79,21 @@ class PaymentController {
     private function validate($data) {
         $errors = [];
         
-        if (empty($data['member_id']) || !is_numeric($data['member_id'])) {
+        // SERVIDOR: el miembro debe existir (no se confía en el <select> del CLIENTE)
+        $memberId = $this->intParam($data['member_id'] ?? null);
+        if ($memberId === null || !$this->memberModel->getById($memberId)) {
             $errors['member_id'] = 'Debe seleccionar un miembro';
         }
         
-        if (empty($data['membership_type_id']) || !is_numeric($data['membership_type_id'])) {
+        // SERVIDOR: el tipo de membresía debe ser uno de los registrados
+        $typeId = $this->intParam($data['membership_type_id'] ?? null);
+        $typeIds = array_map('intval', array_column($this->paymentModel->getMembershipTypes(), 'id'));
+        if ($typeId === null || !in_array($typeId, $typeIds, true)) {
             $errors['membership_type_id'] = 'Debe seleccionar un tipo de membresía';
+        }
+        
+        if (isset($data['payment_method']) && !in_array($data['payment_method'], ['cash', 'card', 'transfer'], true)) {
+            $errors['payment_method'] = 'Método de pago no válido';
         }
         
         if (empty($data['amount']) || !is_numeric($data['amount']) || $data['amount'] <= 0) {

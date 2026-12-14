@@ -28,7 +28,8 @@ class Payment {
                 INNER JOIN members m ON p.member_id = m.id
                 INNER JOIN membership_types mt ON p.membership_type_id = mt.id
                 ORDER BY p.payment_date DESC, p.created_at DESC";
-        $stmt = $this->db->query($sql);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
         return $stmt->fetchAll();
     }
     

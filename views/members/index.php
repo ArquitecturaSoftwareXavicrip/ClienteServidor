@@ -43,16 +43,20 @@ require_once __DIR__ . '/../layouts/header.php';
                     <td><?php echo htmlspecialchars($member['phone'] ?? '-'); ?></td>
                     <td><?php echo htmlspecialchars($member['registration_date']); ?></td>
                     <td>
-                        <span class="badge badge-<?php echo $member['status'] === 'active' ? 'success' : 'warning'; ?>">
+                        <span class="badge badge-<?php echo htmlspecialchars((string) ($member['status'] === 'active' ? 'success' : 'warning')); ?>">
                             <?php echo htmlspecialchars($member['status']); ?>
                         </span>
                     </td>
                     <td class="actions-cell">
                         <!-- CLIENTE: Enlaces que envían peticiones al SERVIDOR -->
-                        <a href="/index.php?controller=member&action=edit&id=<?php echo $member['id']; ?>" class="btn btn-sm btn-secondary">Editar</a>
-                        <a href="/index.php?controller=member&action=delete&id=<?php echo $member['id']; ?>" 
-                           class="btn btn-sm btn-danger" 
-                           onclick="return confirm('¿Está seguro de eliminar este miembro?')">Eliminar</a>
+                        <a href="/index.php?controller=member&action=edit&id=<?php echo htmlspecialchars((string) ($member['id'])); ?>" class="btn btn-sm btn-secondary">Editar</a>
+                        <!-- CLIENTE: Eliminar se envía por POST con token CSRF (no por un enlace GET) -->
+                        <form method="POST" action="/index.php?controller=member&action=delete" class="inline-form"
+                              onsubmit="return confirm('¿Está seguro de eliminar este miembro?');">
+                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken); ?>">
+                            <input type="hidden" name="id" value="<?php echo htmlspecialchars((string) $member['id']); ?>">
+                            <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                        </form>
                     </td>
                 </tr>
             <?php endforeach; ?>
