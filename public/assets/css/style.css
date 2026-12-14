@@ -457,3 +457,29 @@ body {
     font-size: 1.1rem;
     padding: 0.3rem 0.9rem;
 }
+
+/* Indicadores calculados por el SERVIDOR (módulos Servicios, Casilleros, Rutinas, Accesos, Productos) */
+.crud-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.crud-summary-item {
+    background: white;
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+}
+
+.crud-summary-item span {
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.form-group-wide {
+    grid-column: 1 / -1;
+}
