@@ -44,6 +44,11 @@ $controllers = [
     'class' => 'ClassController',
     'payment' => 'PaymentController',
     'diet' => 'DietController',
+    'service' => 'ServiceController',
+    'locker' => 'LockerController',
+    'routine' => 'RoutineController',
+    'access' => 'AccessController',
+    'product' => 'ProductController',
     'diagnostic' => 'DiagnosticController'
 ];
 
@@ -58,6 +63,15 @@ $controllerClass = $controllers[$controllerName];
 if (!class_exists($controllerClass)) {
     die('Clase del controlador no encontrada: ' . $controllerClass);
 }
+
+// SERVIDOR (ADR-09): ID de correlación de la petición. Se acepta el que envía el
+// nodo cliente solo si tiene un formato seguro; si no, el SERVIDOR genera uno.
+$requestId = $_SERVER['HTTP_X_REQUEST_ID'] ?? '';
+if (!is_string($requestId) || !preg_match('/^[A-Za-z0-9-]{8,64}$/', $requestId)) {
+    $requestId = bin2hex(random_bytes(16));
+}
+define('REQUEST_ID', $requestId);
+header('X-Request-ID: ' . REQUEST_ID);
 
 // SERVIDOR: Crea instancia del controlador y ejecuta la acción
 try {

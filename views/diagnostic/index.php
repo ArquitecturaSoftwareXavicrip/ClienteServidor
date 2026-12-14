@@ -23,6 +23,8 @@ require_once __DIR__ . '/../layouts/header.php';
         <p><strong>IP que conectó al servidor (REMOTE_ADDR):</strong> <span class="badge badge-under ip-badge"><?php echo htmlspecialchars($clientNode['remote_addr']); ?></span></p>
         <p><strong>IP del nodo cliente (X-Client-Node-Addr):</strong> <?php echo htmlspecialchars($clientNode['client_node_addr']); ?></p>
         <p><strong>IP del navegador (X-Real-IP):</strong> <?php echo htmlspecialchars($clientNode['browser_addr']); ?></p>
+        <p><strong>IP LAN del computador cliente (X-Client-Node-Lan-Ip):</strong> <span class="badge badge-under ip-badge"><?php echo htmlspecialchars($clientNode['client_lan_ip']); ?></span></p>
+        <p><strong>ID de correlación (X-Request-ID, ADR-09):</strong> <code><?php echo htmlspecialchars($clientNode['request_id']); ?></code></p>
         <p><strong>Host solicitado:</strong> <?php echo htmlspecialchars($clientNode['host_header']); ?></p>
     </div>
     <div class="diet-notes">

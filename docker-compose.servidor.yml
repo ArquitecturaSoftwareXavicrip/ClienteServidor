@@ -1,0 +1,71 @@
+# DOS COMPUTADORES REALES - Computador del NODO SERVIDOR (Apache + PHP + PostgreSQL)
+#
+#   PC cliente (Nginx :8080) ──HTTP por la red local──► ESTE PC :8081 ──► Apache+PHP ──► PostgreSQL
+#
+# Uso (en el computador servidor):
+#   cp .env.example .env          # y cambie DB_PASS
+#   docker compose -f docker-compose.servidor.yml up -d --build
+#   Pruebe:  http://localhost:8081/index.php?controller=diagnostic&action=index
+#
+# ChromeOS (Linux/Crostini): active Configuración > Desarrolladores > Linux >
+# Reenvío de puertos > Agregar > 8081 TCP, para que el otro PC pueda conectarse.
+# La IP que debe usar el compañero es la del Chromebook en la red WiFi
+# (Configuración > Red > WiFi > red conectada > Dirección IP).
+
+name: gimnasio-servidor
+
+services:
+  nodo-servidor:
+    image: alpine:3.20
+    container_name: gimnasio-servidor
+    hostname: nodo-servidor
+    command: ["sleep", "infinity"]
+    init: true
+    ports:
+      - "8081:80"                     # Único puerto que se abre al nodo cliente (HTTP)
+    restart: unless-stopped
+
+  servidor-web:
+    build:
+      context: .
+      dockerfile: docker/servidor/Dockerfile
+    container_name: gimnasio-servidor-web
+    network_mode: "service:nodo-servidor"
+    depends_on:
+      nodo-servidor:
+        condition: service_started
+        restart: true
+    environment:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-gimnasio_db}
+      DB_USER: ${DB_USER:-gimnasio_user}
+      DB_PASS: ${DB_PASS:?Defina DB_PASS en el archivo .env (copie .env.example)}
+      APP_DIAGNOSTICS: "on"
+    restart: unless-stopped
+
+  # PostgreSQL NO publica su puerto: solo PHP (mismo nodo) puede consultarla
+  servidor-bd:
+    image: postgres:16-alpine
+    container_name: gimnasio-servidor-bd
+    network_mode: "service:nodo-servidor"
+    depends_on:
+      nodo-servidor:
+        condition: service_started
+        restart: true
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gimnasio_db}
+      POSTGRES_USER: ${DB_USER:-gimnasio_user}
+      POSTGRES_PASSWORD: ${DB_PASS:?Defina DB_PASS en el archivo .env (copie .env.example)}
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - datos_bd_servidor:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  datos_bd_servidor:

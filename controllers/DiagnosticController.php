@@ -40,6 +40,8 @@ class DiagnosticController
             'remote_addr' => $this->ipOrDash($_SERVER['REMOTE_ADDR'] ?? null),
             'client_node_addr' => $this->ipOrDash($_SERVER['HTTP_X_CLIENT_NODE_ADDR'] ?? null),
             'browser_addr' => $this->ipOrDash($_SERVER['HTTP_X_REAL_IP'] ?? null),
+            'client_lan_ip' => $this->ipOrDash($_SERVER['HTTP_X_CLIENT_NODE_LAN_IP'] ?? null),
+            'request_id' => defined('REQUEST_ID') ? (string) REQUEST_ID : '-',
             'host_header' => (string) ($_SERVER['HTTP_HOST'] ?? '-')
         ];
 

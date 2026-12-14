@@ -85,6 +85,7 @@ services:
     environment:
       SERVIDOR_IP: 172.28.0.20      # IP del NODO 2
       SERVIDOR_PUERTO: "80"
+      NODO_CLIENTE_IP: 172.28.0.10  # IP del nodo cliente (en dos PCs: la IP LAN del PC cliente)
     ports:
       - "8080:80"                    # Único punto de entrada publicado en su PC
     depends_on:
