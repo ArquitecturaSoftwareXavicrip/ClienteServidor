@@ -59,3 +59,30 @@ Si falla, el problema es la red (reenvío de puertos apagado, IP equivocada o la
 ./auditoria/auditar.sh http://IP_DEL_PC_CLIENTE:8080   # si el firewall de Windows bloquea el 8080, permita "Docker Desktop" en redes privadas
 ```
 Genera `auditoria/reporte-AAAAMMDD-HHMMSS.md` con fecha, hora y CUMPLE / NO CUMPLE por ADR.
+
+## 5. Si ChromeOS no permite el reenvío de puertos: túnel + nodo cliente
+
+Algunas versiones de ChromeOS ya no tienen "Reenvío de puertos" ni Chrome Apps. En ese caso el servidor se
+expone con un túnel de Cloudflare, **pero el navegador NO debe abrir la URL del túnel directamente**: eso se
+salta el nodo cliente (ADR-01, ADR-09). El Nginx del PC cliente usa el túnel como camino hacia el servidor:
+
+```
+Navegador → localhost:8080 (Nginx, PC cliente) → HTTPS → Cloudflare → túnel → Chromebook :8081 → Apache+PHP → PostgreSQL
+```
+
+En el **PC servidor**: `./cloudflared tunnel --url http://localhost:8081` (copie el nombre `xxxx.trycloudflare.com`;
+cambia cada vez que se reinicia el túnel).
+
+En el **PC cliente** (PowerShell):
+```powershell
+$env:SERVIDOR_IP="xxxx.trycloudflare.com"
+$env:SERVIDOR_HOST="xxxx.trycloudflare.com"
+$env:SERVIDOR_ESQUEMA="https"
+$env:SERVIDOR_PUERTO="443"
+$env:NODO_CLIENTE_IP="IP_DE_ESTE_PC"
+docker compose -f docker-compose.cliente.yml up -d --build --force-recreate
+```
+Y se navega por `http://localhost:8080/...`. La auditoría se ejecuta en el PC cliente (Git Bash):
+`bash auditoria/auditar.sh http://localhost:8080`.
+
+> Riesgo: el túnel publica el servidor en internet (sin login, con diagnóstico activo). Ciérrelo (Ctrl+C) al terminar.

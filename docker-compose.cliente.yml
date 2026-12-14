@@ -20,6 +20,8 @@ services:
     environment:
       SERVIDOR_IP: ${SERVIDOR_IP:?Defina SERVIDOR_IP con la IP del computador servidor}
       SERVIDOR_PUERTO: ${SERVIDOR_PUERTO:-8081}
+      SERVIDOR_ESQUEMA: ${SERVIDOR_ESQUEMA:-http}
+      SERVIDOR_HOST: ${SERVIDOR_HOST:-$$http_host}
       NODO_CLIENTE_IP: ${NODO_CLIENTE_IP:-0.0.0.0}
     ports:
       - "8080:80"
