@@ -176,6 +176,13 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 - Relación con miembros y tipos de membresía
 - Historial de pagos
 
+### Gestión de Casilleros
+- Inventario de casilleros por ubicación y estado (Disponible, Ocupado, Mantenimiento)
+- Asignar un casillero a un miembro activo (uno por miembro) y liberarlo
+- Editar, eliminar y filtrar por estado, ubicación o miembro
+- Al eliminar un miembro, su casillero queda disponible (trigger en PostgreSQL)
+- Especificación SDD en `specs/003-gestion-casilleros/`
+
 ## 🔄 Flujo de Comunicación Cliente-Servidor
 
 ```
