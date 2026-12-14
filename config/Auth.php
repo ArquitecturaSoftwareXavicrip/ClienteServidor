@@ -110,19 +110,22 @@ class Auth
         $_SESSION = [];
 
         if (PHP_SAPI !== 'cli' && ini_get('session.use_cookies') !== false) {
-            $params = session_get_cookie_params();
-            setcookie(
-                session_name(),
-                '',
-                [
-                    'expires' => time() - 42000,
-                    'path' => (string) ($params['path'] ?? '/'),
-                    'domain' => (string) ($params['domain'] ?? ''),
-                    'secure' => (bool) ($params['secure'] ?? false),
-                    'httponly' => (bool) ($params['httponly'] ?? true),
-                    'samesite' => 'Lax',
-                ]
-            );
+            $sessionName = session_name();
+            if ($sessionName !== false) {
+                $params = session_get_cookie_params();
+                setcookie(
+                    $sessionName,
+                    '',
+                    [
+                        'expires' => time() - 42000,
+                        'path' => (string) ($params['path'] ?? '/'),
+                        'domain' => (string) ($params['domain'] ?? ''),
+                        'secure' => (bool) ($params['secure'] ?? false),
+                        'httponly' => (bool) ($params['httponly'] ?? true),
+                        'samesite' => 'Lax',
+                    ]
+                );
+            }
         }
 
         if (session_status() === PHP_SESSION_ACTIVE) {

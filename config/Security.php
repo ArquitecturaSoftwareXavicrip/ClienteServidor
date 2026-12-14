@@ -230,6 +230,8 @@ class Security
 
     /**
      * Redirige usando una ruta relativa segura (patrón PRG).
+     *
+     * @return never
      */
     public static function redirect(string $path): void
     {
@@ -243,6 +245,8 @@ class Security
 
     /**
      * Renderiza una página de error controlada con código HTTP semántico.
+     *
+     * @return never
      */
     public static function renderError(int $statusCode, string $title, string $message): void
     {

@@ -210,7 +210,7 @@ class Payment
         if ($latestCoverageEnd !== null && Validator::isValidDate($latestCoverageEnd)) {
             if ($latestCoverageEnd >= $paymentDate) {
                 $isEarlyRenewal = true;
-                $nextDay = (new DateTimeImmutable($latestCoverageEnd))->modify('+1 day');
+                $nextDay = (new DateTimeImmutable($latestCoverageEnd))->add(new DateInterval('P1D'));
                 $minStartDate = $nextDay->format('Y-m-d');
             }
         }
@@ -231,7 +231,10 @@ class Payment
             $coverageStart = $requestedStartDate;
         }
 
-        $endDateObj = (new DateTimeImmutable($coverageStart))->modify('+' . ($durationDays - 1) . ' days');
+        $startObj = new DateTimeImmutable($coverageStart);
+        $endDateObj = $durationDays > 1
+            ? $startObj->add(new DateInterval('P' . ($durationDays - 1) . 'D'))
+            : $startObj;
 
         return [
             'coverage_start_date' => $coverageStart,

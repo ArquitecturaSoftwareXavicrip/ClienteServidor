@@ -11,7 +11,11 @@
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/node_modules/*</exclude-pattern>
 
-    <rule ref="PSR12"/>
+    <!-- PSR-12 completo; se excluye únicamente MissingNamespace porque el proyecto
+         base utiliza clases MVC en namespace global cargadas por config/autoload.php -->
+    <rule ref="PSR12">
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+    </rule>
 
     <arg name="extensions" value="php"/>
     <arg name="colors"/>

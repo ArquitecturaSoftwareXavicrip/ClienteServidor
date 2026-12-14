@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Punto de Entrada Principal — Front Controller (Arquitectura A: MVC + SSR).
  *
@@ -12,6 +10,8 @@ declare(strict_types=1);
  * - Verificación de autenticación y RBAC en servidor.
  * - Manejo controlado de errores (Throwable) sin exposición de detalles internos.
  */
+
+declare(strict_types=1);
 
 define('BASE_PATH', dirname(__DIR__));
 define('PUBLIC_PATH', __DIR__);
@@ -133,11 +133,12 @@ try {
     }
 
     $controller = new $controllerClass();
-    if (!is_callable([$controller, $action])) {
+    $callable = [$controller, $action];
+    if (!is_callable($callable)) {
         throw new RuntimeException('Acción no invocable: ' . $controllerClass . '::' . $action);
     }
 
-    $controller->$action();
+    $callable();
 } catch (Throwable $e) {
     error_log(
         sprintf(

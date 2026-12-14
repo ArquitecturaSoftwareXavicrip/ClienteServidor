@@ -44,7 +44,7 @@ class Database
                     $host,
                     $port,
                     $dbName,
-                    $e->getCode()
+                    (string) $e->getCode()
                 )
             );
             throw new RuntimeException('No se pudo establecer conexión con la base de datos.');
