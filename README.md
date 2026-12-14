@@ -183,6 +183,13 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 - Al eliminar un miembro, su casillero queda disponible (trigger en PostgreSQL)
 - Especificación SDD en `specs/003-gestion-casilleros/`
 
+### Gestión de Alimentación (Dieta Semanal)
+- Planes de alimentación con objetivo, meta calórica diaria y miembro opcional (o "General")
+- Cuadro semanal Lunes a Domingo con comidas por momento del día y total de calorías por día
+- Una comida por plan, día y tipo (restricción única en PostgreSQL)
+- Editar, eliminar y filtrar planes por objetivo, estado o miembro
+- Especificación SDD en `specs/004-gestion-alimentacion/`
+
 ## 🔄 Flujo de Comunicación Cliente-Servidor
 
 ```

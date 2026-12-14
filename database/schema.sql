@@ -390,3 +390,81 @@ FROM members m
 WHERE m.email = 'juan.perez@email.com'
   AND NOT EXISTS (SELECT 1 FROM lockers l WHERE LOWER(l.locker_number) = 'a-02')
   AND NOT EXISTS (SELECT 1 FROM lockers l WHERE l.member_id = m.id);
+
+-- ============================================================================
+-- Módulo: Gestión de Alimentación - Dieta Semanal (SERVIDOR - PostgreSQL)
+-- ============================================================================
+
+-- Tabla de Planes de Alimentación
+CREATE TABLE IF NOT EXISTS diet_plans (
+    id SERIAL PRIMARY KEY,
+    member_id INTEGER NULL REFERENCES members(id) ON DELETE SET NULL,
+    name VARCHAR(100) NOT NULL,
+    goal VARCHAR(30) NOT NULL CHECK (
+        goal IN ('Pérdida de peso', 'Ganancia muscular', 'Mantenimiento', 'Definición', 'Salud general')
+    ),
+    daily_calories INTEGER NOT NULL CHECK (daily_calories BETWEEN 500 AND 10000),
+    description TEXT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de Comidas por Plan (una por plan, día y tipo; depende de diet_plans)
+CREATE TABLE IF NOT EXISTS diet_meals (
+    id SERIAL PRIMARY KEY,
+    plan_id INTEGER NOT NULL REFERENCES diet_plans(id) ON DELETE CASCADE,
+    day_of_week VARCHAR(10) NOT NULL CHECK (
+        day_of_week IN ('Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo')
+    ),
+    meal_type VARCHAR(20) NOT NULL CHECK (
+        meal_type IN ('Desayuno', 'Media mañana', 'Almuerzo', 'Merienda', 'Cena')
+    ),
+    description VARCHAR(500) NOT NULL,
+    calories INTEGER NULL CHECK (calories IS NULL OR calories BETWEEN 0 AND 5000),
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_diet_meals_slot UNIQUE (plan_id, day_of_week, meal_type)
+);
+
+-- Índices para consultas y filtros del módulo de alimentación
+CREATE INDEX IF NOT EXISTS idx_diet_plans_member_id ON diet_plans(member_id);
+CREATE INDEX IF NOT EXISTS idx_diet_plans_goal_status ON diet_plans(goal, status);
+
+-- Datos semilla idempotentes: planes de ejemplo
+INSERT INTO diet_plans (member_id, name, goal, daily_calories, description, status)
+SELECT NULL, 'Pérdida de Peso Base', 'Pérdida de peso', 1800,
+       'Plan general con déficit moderado y alto contenido de proteína.', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM diet_plans WHERE name = 'Pérdida de Peso Base');
+
+INSERT INTO diet_plans (member_id, name, goal, daily_calories, description, status)
+SELECT (SELECT id FROM members WHERE email = 'juan.perez@email.com' LIMIT 1),
+       'Volumen Limpio', 'Ganancia muscular', 3000,
+       'Superávit calórico controlado para ganancia de masa muscular.', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM diet_plans WHERE name = 'Volumen Limpio');
+
+INSERT INTO diet_plans (member_id, name, goal, daily_calories, description, status)
+SELECT NULL, 'Mantenimiento Equilibrado', 'Mantenimiento', 2200,
+       'Alimentación balanceada para mantener el peso actual.', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM diet_plans WHERE name = 'Mantenimiento Equilibrado');
+
+-- Datos semilla idempotentes: comidas de ejemplo (la restricción única evita duplicados)
+INSERT INTO diet_meals (plan_id, day_of_week, meal_type, description, calories, notes)
+SELECT p.id, v.day_of_week, v.meal_type, v.description, v.calories, v.notes
+FROM (VALUES
+    ('Pérdida de Peso Base', 'Lunes',     'Desayuno', 'Avena con frutas y 2 huevos revueltos', 420, NULL),
+    ('Pérdida de Peso Base', 'Lunes',     'Almuerzo', 'Pechuga a la plancha, arroz integral y ensalada', 620, 'Aliñar con limón y aceite de oliva.'),
+    ('Pérdida de Peso Base', 'Lunes',     'Cena',     'Sopa de verduras y tortilla de claras', 380, NULL),
+    ('Pérdida de Peso Base', 'Martes',    'Desayuno', 'Yogur natural con granola y fruta', 350, NULL),
+    ('Pérdida de Peso Base', 'Martes',    'Almuerzo', 'Pescado al horno con papa cocida y vegetales', 580, NULL),
+    ('Volumen Limpio',       'Lunes',     'Desayuno', 'Pan integral, 3 huevos, aguacate y jugo de naranja', 750, NULL),
+    ('Volumen Limpio',       'Lunes',     'Media mañana', 'Batido de proteína con plátano y avena', 450, 'Tomar después del entrenamiento si es posible.'),
+    ('Volumen Limpio',       'Lunes',     'Almuerzo', 'Carne magra, arroz, frijoles y ensalada', 950, NULL),
+    ('Volumen Limpio',       'Lunes',     'Cena',     'Pasta integral con pollo y verduras salteadas', 800, NULL),
+    ('Mantenimiento Equilibrado', 'Lunes',     'Desayuno', 'Tostadas con queso fresco, fruta y café', 400, NULL),
+    ('Mantenimiento Equilibrado', 'Lunes',     'Almuerzo', 'Lentejas con arroz y ensalada mixta', 650, NULL),
+    ('Mantenimiento Equilibrado', 'Miércoles', 'Cena',     'Salmón con vegetales al vapor', 550, NULL)
+) AS v(plan_name, day_of_week, meal_type, description, calories, notes)
+JOIN LATERAL (
+    SELECT id FROM diet_plans WHERE name = v.plan_name ORDER BY id ASC LIMIT 1
+) p ON TRUE
+ON CONFLICT ON CONSTRAINT uq_diet_meals_slot DO NOTHING;

@@ -18,6 +18,7 @@
                 <a href="/index.php?controller=routine&action=index" class="nav-link">Rutinas</a>
                 <a href="/index.php?controller=service&action=index" class="nav-link">Servicios</a>
                 <a href="/index.php?controller=locker&action=index" class="nav-link">Casilleros</a>
+                <a href="/index.php?controller=diet&action=index" class="nav-link">Alimentación</a>
             </nav>
         </div>
     </header>

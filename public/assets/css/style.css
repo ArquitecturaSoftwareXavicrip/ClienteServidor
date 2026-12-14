@@ -445,3 +445,45 @@ body {
     display: inline;
     margin: 0;
 }
+
+/* Módulo Alimentación - CLIENTE: cuadro semanal de la dieta */
+.table-scroll {
+    overflow-x: auto;
+    margin-bottom: 1.5rem;
+}
+
+.diet-grid {
+    min-width: 900px;
+}
+
+.diet-grid th,
+.diet-grid td {
+    vertical-align: top;
+}
+
+.meal-cell {
+    font-size: 0.85rem;
+    min-width: 150px;
+}
+
+.meal-cell .meal-kcal {
+    display: block;
+    color: var(--text-light);
+    font-size: 0.75rem;
+    margin: 0.25rem 0;
+}
+
+.meal-cell .meal-actions {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+}
+
+.meal-empty {
+    color: var(--text-light);
+}
+
+.kcal-over {
+    color: var(--danger-color);
+    font-weight: 600;
+}
