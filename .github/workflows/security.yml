@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # TruffleHog necesita el historial
       
       - name: Configurar PHP
         uses: shivammathur/setup-php@v2
@@ -24,6 +26,10 @@ jobs:
           php-version: '8.1'
           extensions: pdo, pdo_pgsql
       
+      # Sin vendor/ ni composer.lock, Snyk y composer audit no tienen qué revisar
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist
+
       - name: Análisis de vulnerabilidades con Snyk
         uses: snyk/actions/php@master
         continue-on-error: true
@@ -36,8 +42,6 @@ jobs:
         uses: trufflesecurity/trufflehog@main
         with:
           path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
         continue-on-error: true
       
       - name: Análisis de dependencias

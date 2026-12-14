@@ -12,6 +12,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
 <!-- CLIENTE: Formulario que envía datos actualizados al SERVIDOR -->
 <form method="POST" action="/index.php?controller=member&action=update" class="form">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <input type="hidden" name="id" value="<?php echo htmlspecialchars($member['id']); ?>">
     
     <div class="form-group">
@@ -37,7 +38,10 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="form-group">
         <label for="phone">Teléfono</label>
         <input type="tel" id="phone" name="phone" 
-               value="<?php echo htmlspecialchars($member['phone'] ?? ''); ?>">
+               value="<?php echo htmlspecialchars($member['phone'] ?? ''); ?>
+        <?php if (isset($errors['phone'])): ?>
+            <span class="error-message"><?php echo htmlspecialchars($errors['phone']); ?></span>
+        <?php endif; ?>">
     </div>
     
     <div class="form-group">

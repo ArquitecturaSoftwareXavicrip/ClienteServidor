@@ -11,6 +11,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <h2>Editar Clase</h2>
 
 <form method="POST" action="/index.php?controller=class&action=update" class="form">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <input type="hidden" name="id" value="<?php echo htmlspecialchars($class['id']); ?>">
     
     <div class="form-group">

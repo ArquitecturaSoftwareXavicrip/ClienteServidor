@@ -27,6 +27,17 @@ class Member {
     }
     
     /**
+     * Miembros activos (id y nombre) para los selectores de los módulos nuevos
+     *
+     * @return array Lista de miembros activos ordenada por nombre
+     */
+    public function getActive() {
+        $stmt = $this->db->prepare("SELECT id, name FROM members WHERE status = 'active' ORDER BY name");
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+    
+    /**
      * Obtiene un miembro por ID desde el SERVIDOR
      * 
      * @param int $id ID del miembro

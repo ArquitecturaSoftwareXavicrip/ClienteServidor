@@ -8,24 +8,8 @@
  * Este código solo mejora la experiencia del usuario.
  */
 
-// CLIENTE: Mejora la experiencia al seleccionar tipo de membresía
+// CLIENTE: solo mejoras de experiencia; el monto de los pagos lo decide el SERVIDOR (CS-005)
 document.addEventListener('DOMContentLoaded', function() {
-    const membershipTypeSelect = document.getElementById('membership_type_id');
-    const amountInput = document.getElementById('amount');
-    
-    // Si estamos en la página de crear pago
-    if (membershipTypeSelect && amountInput) {
-        // CLIENTE: Actualiza automáticamente el monto cuando se selecciona un tipo
-        membershipTypeSelect.addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const price = selectedOption.getAttribute('data-price');
-            
-            if (price && !amountInput.value) {
-                amountInput.value = parseFloat(price).toFixed(2);
-            }
-        });
-    }
-    
     // CLIENTE: Auto-oculta mensajes de alerta después de 5 segundos
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(function(alert) {

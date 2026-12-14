@@ -1,7 +1,7 @@
 # Sistema de Gestión de Gimnasio - Arquitectura Cliente-Servidor con MVC
 
-[![CI/CD Pipeline](https://github.com/USERNAME/REPO/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/USERNAME/REPO/actions/workflows/ci-cd.yml)
-[![Security Scan](https://github.com/USERNAME/REPO/actions/workflows/security.yml/badge.svg)](https://github.com/USERNAME/REPO/actions/workflows/security.yml)
+[![CI/CD Pipeline](https://github.com/Kevrc/ClienteServidor/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Kevrc/ClienteServidor/actions/workflows/ci-cd.yml)
+[![Security Scan](https://github.com/Kevrc/ClienteServidor/actions/workflows/security.yml/badge.svg)](https://github.com/Kevrc/ClienteServidor/actions/workflows/security.yml)
 
 ## 📋 Descripción
 
@@ -176,6 +176,42 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 - Relación con miembros y tipos de membresía
 - Historial de pagos
 
+## Contrato HTTP (CS-002)
+
+Un solo protocolo: **HTTP con formularios HTML**, servido por el SERVIDOR (cliente delgado, CS-001).
+No hay API REST ni CORS: el navegador solo habla con el nodo CLIENTE, que reenvía todo al SERVIDOR.
+
+- Formato de ruta: `GET|POST /index.php?controller=<controlador>&action=<acción>`.
+- **GET solo lee** (listas, formularios, detalle). **POST cambia datos** y exige el campo `csrf`
+  (token *double-submit* firmado, igual al de la cookie `csrf`). Un POST sin token o un GET a una
+  acción de cambio responde **403**.
+- Toda ruta salvo `auth` exige la cookie `auth` (token firmado, 8 h) y que el rol tenga permiso
+  (`config/Permissions.php`); si no hay sesión: **302** a `auth/login`; sin permiso: **403**.
+- Respuestas: **200** HTML · **302** tras un cambio correcto (patrón POST-Redirect-GET) ·
+  **403** sin permiso o sin CSRF · **404** controlador o acción inexistente · **500/503** error del
+  SERVIDOR o de la base, con mensaje genérico y código de seguimiento.
+- Cabeceras de respuesta: `X-Request-ID` (correlación, ADR-09) y `X-Servidor` (réplica que respondió, CS-004).
+- `GET /health.php`: 200 si la réplica y la base funcionan, 503 si no (chequeo de salud).
+
+| Controlador | GET (leer) | POST + CSRF (cambiar) | Roles |
+|---|---|---|---|
+| `auth` | `login`, `password` | `authenticate`, `logout`, `changePassword` | público / cualquier usuario |
+| `user` | `index`, `create`, `edit` | `store`, `update` | admin |
+| `member` | `index`, `create`, `edit` | `store`, `update`, `delete` | admin, recepción |
+| `class` | `index`, `create`, `edit` | `store`, `update`, `delete` | admin, recepción |
+| `payment` | `index`, `create` | `store` (el monto lo fija el SERVIDOR) | admin, recepción |
+| `service` | `index`, `create`, `edit` | `store`, `update`, `delete`, `contract`, `cancel` | admin, recepción |
+| `locker` | `index`, `create`, `edit` | `store`, `update`, `delete`, `rent`, `release` | admin, recepción |
+| `product` | `index`, `create`, `edit`, `sales` | `store`, `update`, `delete`, `restock`, `sell` | admin, recepción |
+| `routine` | `index`, `create`, `show`, `edit` | `store`, `update`, `delete`, `addExercise`, `moveExercise`, `removeExercise` | admin, entrenador |
+| `exercise` | `index`, `show`, `create` | `store`, `delete` | admin, entrenador |
+| `assignment` | `index` | `store`, `delete` | admin, entrenador |
+| `workout` | `index` | `store`, `delete` | admin, entrenador |
+| `diet` | `index`, `create`, `show`, `edit` | `store`, `update`, `delete`, `setMeal`, `removeMeal`, `copyDay`, `assign`, `unassign` | admin, entrenador |
+
+Las decisiones de arquitectura están en [docs/adr](docs/adr/README.md) y los módulos nuevos en
+[MODULOS_NUEVOS.md](MODULOS_NUEVOS.md).
+
 ## 🔄 Flujo de Comunicación Cliente-Servidor
 
 ```
@@ -245,10 +281,11 @@ Consulta `DEVSECOPS.md` para más detalles sobre el pipeline CI/CD.
 
 El proyecto puede desplegarse en dos nodos separados para demostrar claramente la arquitectura Cliente-Servidor:
 
-- **NODO 1 (Cliente)**: Servidor web con HTML/CSS/JavaScript
-- **NODO 2 (Servidor)**: PHP-FPM + PostgreSQL con la aplicación
+- **NODO 1 (Cliente)**: Nginx que entrega CSS/JS y reenvía todo al SERVIDOR (proxy inverso, cliente delgado)
+- **NODO 2 (Servidor)**: Apache + PHP (dos réplicas sin estado) + PostgreSQL en red interna
 
-Consulta `DESPLIEGUE_DOS_NODOS.md` para instrucciones completas de configuración y despliegue.
+Paso a paso con Docker en dos equipos: `GUIA_DOS_EQUIPOS.md`. Arquitectura y alternativa sin Docker:
+`DESPLIEGUE_DOS_NODOS.md`.
 
 ## 🔒 Seguridad
 
