@@ -48,6 +48,8 @@
                     'updated' => 'Registro actualizado exitosamente',
                     'deleted' => 'Registro eliminado exitosamente',
                     'logged_out' => 'Sesión cerrada exitosamente',
+                    'assigned' => 'Casillero asignado exitosamente',
+                    'released' => 'Casillero liberado exitosamente',
                 ];
                 $successText = $messages[(string) $_GET['success']] ?? 'Operación exitosa';
                 echo htmlspecialchars($successText, ENT_QUOTES, 'UTF-8');
@@ -68,6 +70,11 @@
                     'last_admin_protected' => 'Debe existir al menos un usuario Administrador activo en el sistema',
                     'admin_role_protected' => 'El rol Administrador del sistema no puede ser eliminado ni desactivado',
                     'role_has_users' => 'No se puede eliminar un rol que tiene usuarios asignados',
+                    'service_has_requests' => 'No se puede eliminar un servicio con contrataciones registradas. Cámbielo a No disponible.',
+                    'service_unavailable' => 'El servicio seleccionado no está disponible para nuevas contrataciones.',
+                    'locker_unavailable' => 'El casillero no está disponible',
+                    'locker_occupied' => 'El casillero está ocupado. Libérelo primero',
+                    'release_failed' => 'El casillero ya estaba libre o no se pudo liberar',
                 ];
                 $errorText = $messages[(string) $_GET['error']] ?? 'Ha ocurrido un error';
                 echo htmlspecialchars($errorText, ENT_QUOTES, 'UTF-8');

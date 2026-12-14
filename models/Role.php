@@ -18,6 +18,7 @@ class Role
         'payment' => 'Pagos',
         'routine' => 'Rutinas',
         'service' => 'Servicios',
+        'locker' => 'Casilleros',
         'user' => 'Usuarios',
         'role' => 'Roles',
     ];

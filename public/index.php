@@ -47,6 +47,8 @@ $controllers = [
     'class' => 'ClassController',
     'payment' => 'PaymentController',
     'routine' => 'RoutineController',
+    'service' => 'ServiceController',
+    'locker' => 'LockerController',
     'user' => 'UserController',
     'role' => 'RoleController',
 ];

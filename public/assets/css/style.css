@@ -520,6 +520,7 @@ body {
     margin: 0;
 }
 
+/* Módulo Servicios del Gimnasio - CLIENTE: Badges adicionales */
 .badge-danger {
     background-color: #fee2e2;
     color: #991b1b;
@@ -530,5 +531,8 @@ body {
     color: #334155;
 }
 
-
-
+/* Formulario en línea para acciones POST (liberar / eliminar) dentro de tablas */
+.inline-form {
+    display: inline;
+    margin: 0;
+}
