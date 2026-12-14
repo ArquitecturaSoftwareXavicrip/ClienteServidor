@@ -426,6 +426,100 @@ body {
     }
 }
 
+/* Estilos Módulo Gestionar Accesos (005-access-management) */
+.header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.user-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.14);
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.user-role-tag {
+    background: rgba(255, 255, 255, 0.22);
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.auth-wrapper {
+    max-width: 440px;
+    margin: 2.5rem auto;
+}
+
+.auth-card {
+    background: white;
+    padding: 2rem;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e2e8f0;
+}
+
+.auth-card h2 {
+    margin-bottom: 0.4rem;
+    color: #1e293b;
+}
+
+.auth-subtitle {
+    color: #64748b;
+    margin-bottom: 1.5rem;
+    font-size: 0.95rem;
+}
+
+.auth-help {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.auth-help ul {
+    margin: 0.5rem 0 0 1.15rem;
+}
+
+.permissions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.4rem;
+}
+
+.permission-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #f8fafc;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.permission-item input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
 /* Módulo Servicios del Gimnasio - CLIENTE: Badges adicionales */
 .badge-danger {
     background-color: #fee2e2;
@@ -434,11 +528,8 @@ body {
 
 .badge-secondary {
     background-color: #e2e8f0;
-    color: #475569;
+    color: #334155;
 }
-
-
-
 
 /* Formulario en línea para acciones POST (liberar / eliminar) dentro de tablas */
 .inline-form {
