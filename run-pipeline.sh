@@ -161,7 +161,7 @@ if [ -f "database/schema.sql" ]; then
         # Verificar que la base de datos existe
         if psql -d gimnasio_db -c "\dt" > /dev/null 2>&1; then
             TABLES=$(psql -d gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" 2>/dev/null | tr -d ' ')
-            if [ ! -z "$TABLES" ] && [ "$TABLES" -ge 6 ]; then
+            if [ ! -z "$TABLES" ] && [ "$TABLES" -ge 12 ]; then
                 echo -e "${GREEN}  ✅ Base de datos configurada correctamente ($TABLES tablas)${NC}"
                 PASSED=$((PASSED + 1))
             else

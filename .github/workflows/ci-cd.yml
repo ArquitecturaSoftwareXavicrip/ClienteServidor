@@ -159,8 +159,8 @@ jobs:
       - name: Verificar tablas creadas
         run: |
           TABLES=$(PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" | tr -d ' ')
-          if [ "$TABLES" -lt 6 ]; then
-            echo "❌ Error: Se esperaban al menos 6 tablas, se encontraron $TABLES"
+          if [ "$TABLES" -lt 12 ]; then
+            echo "❌ Error: Se esperaban al menos 12 tablas, se encontraron $TABLES"
             exit 1
           fi
           echo "✅ Se encontraron $TABLES tablas"
@@ -173,6 +173,12 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d payments"
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d diet_plans"
           PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d diet_meals"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d gym_services"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d lockers"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d routines"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d routine_exercises"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d access_logs"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d products"
 
   # Job 4: Pruebas Unitarias (si existen)
   unit-tests:
