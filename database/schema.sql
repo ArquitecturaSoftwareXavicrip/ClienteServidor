@@ -225,4 +225,101 @@ WHERE NOT EXISTS (
     WHERE re.routine_id = r.id AND re.name = 'Salto de cuerda'
 );
 
+-- ============================================================
+-- Módulo Gestionar Accesos (005-access-management)
+-- Tablas: roles, users + índices + datos semilla idempotentes
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS roles (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(80) NOT NULL,
+    description TEXT,
+    permissions TEXT NOT NULL DEFAULT '',
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name_lower
+    ON roles (LOWER(name));
+
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(120) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    last_login_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower
+    ON users (LOWER(email));
+
+CREATE INDEX IF NOT EXISTS idx_users_role_status
+    ON users (role_id, status);
+
+-- Datos semilla idempotentes: Roles iniciales
+INSERT INTO roles (name, description, permissions, status)
+SELECT 'Administrador',
+       'Acceso total a todos los módulos administrativos y operativos del gimnasio.',
+       '*',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM roles WHERE LOWER(name) = LOWER('Administrador')
+);
+
+INSERT INTO roles (name, description, permissions, status)
+SELECT 'Entrenador',
+       'Gestión operativa de miembros y rutinas de ejercicios.',
+       'member,routine',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM roles WHERE LOWER(name) = LOWER('Entrenador')
+);
+
+INSERT INTO roles (name, description, permissions, status)
+SELECT 'Recepcionista',
+       'Atención en recepción: miembros, clases, pagos y servicios.',
+       'member,class,payment,service',
+       'active'
+WHERE NOT EXISTS (
+    SELECT 1 FROM roles WHERE LOWER(name) = LOWER('Recepcionista')
+);
+
+-- Datos semilla idempotentes: Usuarios iniciales (contraseñas con bcrypt PHP 8.1)
+INSERT INTO users (role_id, name, email, password_hash, status)
+SELECT r.id,
+       'Administrador Principal',
+       'admin@gimnasio.local',
+       '$2y$10$DwJPVnwPb0jlcLYVbFCa1.T3mWyaNJLxuG93tk52W2I5AG5ng8Mti',
+       'active'
+FROM (SELECT id FROM roles WHERE LOWER(name) = LOWER('Administrador') ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM users WHERE LOWER(email) = LOWER('admin@gimnasio.local')
+);
+
+INSERT INTO users (role_id, name, email, password_hash, status)
+SELECT r.id,
+       'Carlos Mendoza',
+       'entrenador@gimnasio.local',
+       '$2y$10$7f0VzwC5jF7CBRchKkAXbObluYSsX.ade./i4bd4wwixRL5EmTyYq',
+       'active'
+FROM (SELECT id FROM roles WHERE LOWER(name) = LOWER('Entrenador') ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM users WHERE LOWER(email) = LOWER('entrenador@gimnasio.local')
+);
+
+INSERT INTO users (role_id, name, email, password_hash, status)
+SELECT r.id,
+       'Laura Gómez',
+       'recepcion@gimnasio.local',
+       '$2y$10$OlFGlN9KHhyBlaU4fLLNIe2BnALMfHvjhY3PEUik6t1elmyW5h6e.',
+       'active'
+FROM (SELECT id FROM roles WHERE LOWER(name) = LOWER('Recepcionista') ORDER BY id ASC LIMIT 1) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM users WHERE LOWER(email) = LOWER('recepcion@gimnasio.local')
+);
+
+
 
