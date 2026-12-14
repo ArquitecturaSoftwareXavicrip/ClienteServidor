@@ -226,3 +226,72 @@ WHERE NOT EXISTS (
 );
 
 
+
+-- ============================================================================
+-- Módulo: Gestión de Casilleros (SERVIDOR - PostgreSQL)
+-- ============================================================================
+
+-- Tabla de Casilleros (la asignación vive en la misma fila: member_id + assigned_at)
+CREATE TABLE IF NOT EXISTS lockers (
+    id SERIAL PRIMARY KEY,
+    locker_number VARCHAR(20) NOT NULL,
+    location VARCHAR(30) NOT NULL CHECK (
+        location IN ('Zona A', 'Zona B', 'Vestidor Hombres', 'Vestidor Mujeres', 'Planta Alta')
+    ),
+    status VARCHAR(20) NOT NULL DEFAULT 'available' CHECK (
+        status IN ('available', 'occupied', 'maintenance')
+    ),
+    member_id INTEGER NULL REFERENCES members(id),
+    assigned_at DATE NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_lockers_assignment CHECK (
+        (status = 'occupied' AND member_id IS NOT NULL AND assigned_at IS NOT NULL)
+        OR
+        (status <> 'occupied' AND member_id IS NULL AND assigned_at IS NULL)
+    )
+);
+
+-- Número único sin distinguir mayúsculas y un solo casillero por miembro
+CREATE UNIQUE INDEX IF NOT EXISTS ux_lockers_number_lower ON lockers (LOWER(locker_number));
+CREATE UNIQUE INDEX IF NOT EXISTS ux_lockers_member ON lockers (member_id) WHERE member_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_lockers_status_location ON lockers (status, location);
+
+-- Al eliminar un miembro, sus casilleros quedan disponibles (mantiene el CHECK de coherencia)
+CREATE OR REPLACE FUNCTION release_lockers_of_deleted_member() RETURNS trigger AS $$
+BEGIN
+    UPDATE lockers
+       SET status = 'available', member_id = NULL, assigned_at = NULL
+     WHERE member_id = OLD.id;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_release_lockers_on_member_delete ON members;
+CREATE TRIGGER trg_release_lockers_on_member_delete
+    BEFORE DELETE ON members
+    FOR EACH ROW EXECUTE FUNCTION release_lockers_of_deleted_member();
+
+-- Datos semilla idempotentes para casilleros de ejemplo
+INSERT INTO lockers (locker_number, location, status)
+SELECT v.locker_number, v.location, v.status
+FROM (VALUES
+    ('A-01',  'Zona A',           'available'),
+    ('A-03',  'Zona A',           'maintenance'),
+    ('B-01',  'Zona B',           'available'),
+    ('B-02',  'Zona B',           'available'),
+    ('VH-01', 'Vestidor Hombres', 'available'),
+    ('VH-02', 'Vestidor Hombres', 'available'),
+    ('VM-01', 'Vestidor Mujeres', 'available'),
+    ('VM-02', 'Vestidor Mujeres', 'available')
+) AS v(locker_number, location, status)
+WHERE NOT EXISTS (
+    SELECT 1 FROM lockers l WHERE LOWER(l.locker_number) = LOWER(v.locker_number)
+);
+
+-- Casillero ocupado de ejemplo (solo si existe el miembro de ejemplo y no tiene casillero)
+INSERT INTO lockers (locker_number, location, status, member_id, assigned_at)
+SELECT 'A-02', 'Zona A', 'occupied', m.id, CURRENT_DATE
+FROM members m
+WHERE m.email = 'juan.perez@email.com'
+  AND NOT EXISTS (SELECT 1 FROM lockers l WHERE LOWER(l.locker_number) = 'a-02')
+  AND NOT EXISTS (SELECT 1 FROM lockers l WHERE l.member_id = m.id);
