@@ -16,6 +16,7 @@
                 <a href="/index.php?controller=class&action=index" class="nav-link">Clases</a>
                 <a href="/index.php?controller=payment&action=index" class="nav-link">Pagos</a>
                 <a href="/index.php?controller=routine&action=index" class="nav-link">Rutinas</a>
+                <a href="/index.php?controller=service&action=index" class="nav-link">Servicios</a>
                 <a href="/index.php?controller=locker&action=index" class="nav-link">Casilleros</a>
             </nav>
         </div>
@@ -44,6 +45,8 @@
                 $messages = [
                     'not_found' => 'Registro no encontrado',
                     'delete_failed' => 'Error al eliminar el registro',
+                    'service_has_requests' => 'No se puede eliminar un servicio con contrataciones registradas. Cámbielo a No disponible.',
+                    'service_unavailable' => 'El servicio seleccionado no está disponible para nuevas contrataciones.',
                     'locker_unavailable' => 'El casillero no está disponible',
                     'locker_occupied' => 'El casillero está ocupado. Libérelo primero',
                     'release_failed' => 'El casillero ya estaba libre o no se pudo liberar'
