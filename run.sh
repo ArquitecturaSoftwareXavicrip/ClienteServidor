@@ -119,10 +119,10 @@ if command -v psql &> /dev/null; then
         # Verificar conexión a la base de datos
         if psql -h "$PG_HOST" -p "$PG_PORT" -d gimnasio_db -c "\dt" > /dev/null 2>&1; then
             TABLES=$(psql -h "$PG_HOST" -p "$PG_PORT" -d gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" 2>/dev/null | tr -d ' ')
-            if [ ! -z "$TABLES" ] && [ "$TABLES" -ge 4 ]; then
+            if [ ! -z "$TABLES" ] && [ "$TABLES" -ge 6 ]; then
                 echo -e "${GREEN}✅ Base de datos 'gimnasio_db' configurada ($TABLES tablas)${NC}"
             else
-                echo -e "${YELLOW}⚠️  Base de datos existe pero tiene menos tablas de las esperadas${NC}"
+                echo -e "${YELLOW}⚠️  Base de datos existe pero tiene menos tablas de las esperadas (se esperan >= 6)${NC}"
             fi
         else
             echo -e "${YELLOW}⚠️  Base de datos 'gimnasio_db' no accesible o no existe${NC}"

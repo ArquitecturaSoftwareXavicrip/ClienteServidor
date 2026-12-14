@@ -1,67 +1,78 @@
 <?php
-/**
- * Vista: Lista de Miembros
- * 
- * CLIENTE: Esta vista se renderiza en el navegador del usuario.
- * Muestra los datos que el SERVIDOR envió después de procesar la petición.
- */
-
-require_once __DIR__ . '/../layouts/header.php';
+require __DIR__ . '/../layouts/header.php';
+$canCreate = Auth::can('member', 'create');
+$canEdit = Auth::can('member', 'edit');
+$canDelete = Auth::can('member', 'delete');
 ?>
 
 <h2>Gestión de Miembros</h2>
 
-<!-- CLIENTE: Botón que envía petición GET al SERVIDOR -->
-<div class="actions">
-    <a href="/index.php?controller=member&action=create" class="btn btn-primary">➕ Nuevo Miembro</a>
-</div>
+<?php if ($canCreate): ?>
+    <div class="actions">
+        <a href="/index.php?controller=member&amp;action=create" class="btn btn-primary">+ Nuevo Miembro</a>
+    </div>
+<?php endif; ?>
 
-<!-- CLIENTE: Tabla que muestra datos recibidos del SERVIDOR -->
-<table class="table">
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Nombre</th>
-            <th>Email</th>
-            <th>Teléfono</th>
-            <th>Fecha Inscripción</th>
-            <th>Estado</th>
-            <th>Acciones</th>
-        </tr>
-    </thead>
-    <tbody>
-        <?php if (empty($members)): ?>
+<div class="table-responsive">
+    <table class="table">
+        <thead>
             <tr>
-                <td colspan="7" class="text-center">No hay miembros registrados</td>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Email</th>
+                <th>Teléfono</th>
+                <th>Fecha Inscripción</th>
+                <th>Estado</th>
+                <th>Cobertura Hasta</th>
+                <?php if ($canEdit || $canDelete): ?>
+                    <th>Acciones</th>
+                <?php endif; ?>
             </tr>
-        <?php else: ?>
-            <?php foreach ($members as $member): ?>
+        </thead>
+        <tbody>
+            <?php if (empty($members)): ?>
                 <tr>
-                    <td><?php echo htmlspecialchars($member['id']); ?></td>
-                    <td><?php echo htmlspecialchars($member['name']); ?></td>
-                    <td><?php echo htmlspecialchars($member['email']); ?></td>
-                    <td><?php echo htmlspecialchars($member['phone'] ?? '-'); ?></td>
-                    <td><?php echo htmlspecialchars($member['registration_date']); ?></td>
-                    <td>
-                        <span class="badge badge-<?php echo $member['status'] === 'active' ? 'success' : 'warning'; ?>">
-                            <?php echo htmlspecialchars($member['status']); ?>
-                        </span>
-                    </td>
-                    <td class="actions-cell">
-                        <!-- CLIENTE: Enlaces que envían peticiones al SERVIDOR -->
-                        <a href="/index.php?controller=member&action=edit&id=<?php echo $member['id']; ?>" class="btn btn-sm btn-secondary">Editar</a>
-                        <a href="/index.php?controller=member&action=delete&id=<?php echo $member['id']; ?>" 
-                           class="btn btn-sm btn-danger" 
-                           onclick="return confirm('¿Está seguro de eliminar este miembro?')">Eliminar</a>
+                    <td colspan="<?php echo ($canEdit || $canDelete) ? '8' : '7'; ?>" class="text-center">
+                        No hay miembros registrados
                     </td>
                 </tr>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </tbody>
-</table>
+            <?php else: ?>
+                <?php foreach ($members as $member): ?>
+                    <tr>
+                        <td><?php echo Security::e($member['id']); ?></td>
+                        <td><?php echo Security::e($member['name']); ?></td>
+                        <td><?php echo Security::e($member['email']); ?></td>
+                        <td><?php echo Security::e($member['phone'] ?? '-'); ?></td>
+                        <td><?php echo Security::e($member['registration_date']); ?></td>
+                        <td>
+                            <span class="badge <?php echo $member['status'] === 'active' ? 'badge-success' : 'badge-warning'; ?>">
+                                <?php echo Security::e($member['status']); ?>
+                            </span>
+                        </td>
+                        <td><?php echo Security::e($member['latest_coverage_end'] ?? 'Sin pagos'); ?></td>
+                        <?php if ($canEdit || $canDelete): ?>
+                            <td class="actions-cell">
+                                <?php if ($canEdit): ?>
+                                    <a href="/index.php?controller=member&amp;action=edit&amp;id=<?php echo Security::e($member['id']); ?>"
+                                       class="btn btn-sm btn-secondary">Editar</a>
+                                <?php endif; ?>
+                                <?php if ($canDelete): ?>
+                                    <form method="POST"
+                                          action="/index.php?controller=member&amp;action=delete"
+                                          class="inline-form"
+                                          data-confirm="¿Está seguro de eliminar este miembro?">
+                                        <?php echo Security::csrfField(); ?>
+                                        <input type="hidden" name="id" value="<?php echo Security::e($member['id']); ?>">
+                                        <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                                    </form>
+                                <?php endif; ?>
+                            </td>
+                        <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</div>
 
-<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
-
-
-
-
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

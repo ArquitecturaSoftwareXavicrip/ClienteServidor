@@ -1,6 +1,6 @@
 # Criterios de Calidad y Estrategia DevSecOps
 
-> **Estado**: Especificación de calidad y correcciones requeridas sobre el pipeline CI/CD. En esta Fase 2 **no se modifican los archivos en `.github/workflows/`**.
+> **Estado actualizado (Fase 3)**: Los workflows `.github/workflows/ci-cd.yml`, `security.yml` y `deploy.yml`, así como `run-pipeline.sh`, `phpunit.xml`, `.phpcs.xml` y `phpstan.neon`, fueron **corregidos en la rama `feature/fase-3-saneamiento`** eliminando `continue-on-error: true` y `|| true` de controles obligatorios, corrigiendo los checks SAST y agregando pruebas PHPUnit e idempotencia SQL con `ON_ERROR_STOP=1`. La ejecución efectiva de GitHub Actions y las pruebas negativas (`PN-01` a `PN-06`) quedan pendientes de ejecución cuando se autorice subir la rama o ejecutar el pipeline con PHP/Composer/PostgreSQL.
 
 ---
 

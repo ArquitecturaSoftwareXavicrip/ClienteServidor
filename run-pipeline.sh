@@ -1,228 +1,158 @@
 #!/bin/bash
 
-# Script para ejecutar el pipeline de DevSecOps localmente
-# Simula las verificaciones que se ejecutan en GitHub Actions
+# Script local de verificación DevSecOps (sin falsos positivos ni silenciamiento de errores)
 
-# Colores
+set -u
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-# Contadores
 PASSED=0
 FAILED=0
-WARNINGS=0
+SKIPPED=0
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  Pipeline DevSecOps - Ejecución Local${NC}"
+echo -e "${BLUE}  Pipeline DevSecOps - Verificación Local${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
-# Función para encontrar PHP
-find_php() {
-    PHP_PATHS=(
-        "/opt/homebrew/Cellar/php/8.5.0/bin/php"
-        "/opt/homebrew/bin/php"
-        "/usr/bin/php"
-        "/usr/local/bin/php"
-        "$(which php 2>/dev/null)"
-    )
-    
-    for php_path in "${PHP_PATHS[@]}"; do
-        if [ -f "$php_path" ] && [ -x "$php_path" ]; then
-            if "$php_path" -v > /dev/null 2>&1; then
-                echo "$php_path"
-                return 0
-            fi
-        fi
-    done
-    return 1
-}
-
-PHP_CMD=$(find_php)
-
-if [ -z "$PHP_CMD" ]; then
-    echo -e "${RED}❌ PHP no encontrado${NC}"
-    exit 1
+# 1. Estructura obligatoria
+echo -e "${YELLOW}[1/7] Verificando estructura del proyecto...${NC}"
+STRUCT_ERR=0
+for d in config models controllers views public database tests; do
+    [ -d "$d" ] || { echo -e "${RED}  Falta directorio: $d${NC}"; STRUCT_ERR=$((STRUCT_ERR + 1)); }
+done
+for f in public/index.php database/schema.sql .env.example phpunit.xml phpstan.neon .phpcs.xml; do
+    [ -f "$f" ] || { echo -e "${RED}  Falta archivo: $f${NC}"; STRUCT_ERR=$((STRUCT_ERR + 1)); }
+done
+if [ "$STRUCT_ERR" -eq 0 ]; then
+    echo -e "${GREEN}  OK: Estructura completa${NC}"
+    PASSED=$((PASSED + 1))
+else
+    FAILED=$((FAILED + 1))
 fi
 
-echo -e "${GREEN}✅ PHP encontrado: $($PHP_CMD -v | head -n 1)${NC}"
-echo ""
-
-# Job 1: Verificación de Sintaxis
-echo -e "${YELLOW}[1/7] Verificando sintaxis PHP...${NC}"
-SYNTAX_ERRORS=0
-while IFS= read -r -d '' file; do
-    if ! $PHP_CMD -l "$file" > /dev/null 2>&1; then
-        echo -e "${RED}  ❌ Error en: $file${NC}"
-        $PHP_CMD -l "$file" 2>&1
-        SYNTAX_ERRORS=$((SYNTAX_ERRORS + 1))
+# 2. Sintaxis PHP
+echo -e "${YELLOW}[2/7] Verificando sintaxis PHP...${NC}"
+if command -v php >/dev/null 2>&1; then
+    SYNTAX_ERR=0
+    while IFS= read -r -d '' file; do
+        if ! php -l "$file" >/dev/null 2>&1; then
+            echo -e "${RED}  Error de sintaxis en: $file${NC}"
+            php -l "$file"
+            SYNTAX_ERR=$((SYNTAX_ERR + 1))
+        fi
+    done < <(find . -name "*.php" -not -path "./vendor/*" -print0)
+    if [ "$SYNTAX_ERR" -eq 0 ]; then
+        echo -e "${GREEN}  OK: Todos los archivos PHP tienen sintaxis válida${NC}"
+        PASSED=$((PASSED + 1))
+    else
         FAILED=$((FAILED + 1))
     fi
-done < <(find . -name "*.php" -not -path "./vendor/*" -print0)
-
-if [ $SYNTAX_ERRORS -eq 0 ]; then
-    echo -e "${GREEN}  ✅ Todas las verificaciones de sintaxis pasaron${NC}"
-    PASSED=$((PASSED + 1))
 else
-    echo -e "${RED}  ❌ Se encontraron $SYNTAX_ERRORS errores de sintaxis${NC}"
+    echo -e "${YELLOW}  OMITIDO: php no está instalado en este entorno${NC}"
+    SKIPPED=$((SKIPPED + 1))
 fi
-echo ""
 
-# Job 2: Verificación de Estructura
-echo -e "${YELLOW}[2/7] Verificando estructura del proyecto...${NC}"
-STRUCTURE_OK=true
-[ -d "config" ] && echo -e "${GREEN}  ✅ Carpeta config existe${NC}" || { echo -e "${RED}  ❌ Falta carpeta config${NC}"; STRUCTURE_OK=false; }
-[ -d "models" ] && echo -e "${GREEN}  ✅ Carpeta models existe${NC}" || { echo -e "${RED}  ❌ Falta carpeta models${NC}"; STRUCTURE_OK=false; }
-[ -d "controllers" ] && echo -e "${GREEN}  ✅ Carpeta controllers existe${NC}" || { echo -e "${RED}  ❌ Falta carpeta controllers${NC}"; STRUCTURE_OK=false; }
-[ -d "views" ] && echo -e "${GREEN}  ✅ Carpeta views existe${NC}" || { echo -e "${RED}  ❌ Falta carpeta views${NC}"; STRUCTURE_OK=false; }
-[ -d "public" ] && echo -e "${GREEN}  ✅ Carpeta public existe${NC}" || { echo -e "${RED}  ❌ Falta carpeta public${NC}"; STRUCTURE_OK=false; }
-[ -f "public/index.php" ] && echo -e "${GREEN}  ✅ index.php existe${NC}" || { echo -e "${RED}  ❌ Falta index.php${NC}"; STRUCTURE_OK=false; }
-
-if [ "$STRUCTURE_OK" = true ]; then
+# 3. Reglas SAST básicas (sin falsos positivos)
+echo -e "${YELLOW}[3/7] Ejecutando verificaciones SAST de código...${NC}"
+SAST_ERR=0
+if grep -rnE -- '\b(eval|exec|system|shell_exec|passthru|proc_open|popen)\s*\(' \
+    config/ models/ controllers/ public/ views/ >/dev/null 2>&1; then
+    echo -e "${RED}  ERROR: Se detectaron funciones peligrosas${NC}"
+    SAST_ERR=$((SAST_ERR + 1))
+fi
+if grep -rnE -- '->query\s*\(.*\$|->prepare\s*\(.*\.\s*\$|->prepare\s*\("[^"]*\$' \
+    models/ controllers/ >/dev/null 2>&1; then
+    echo -e "${RED}  ERROR: Posible concatenación/interpolación insegura en SQL${NC}"
+    SAST_ERR=$((SAST_ERR + 1))
+fi
+if grep -rnE -- 'echo\s+.*\$_(GET|POST|REQUEST|SERVER|COOKIE)' views/ public/ 2>/dev/null \
+    | grep -vE 'Security::e\(|htmlspecialchars\(' >/dev/null 2>&1; then
+    echo -e "${RED}  ERROR: Salida directa de superglobal sin escapar${NC}"
+    SAST_ERR=$((SAST_ERR + 1))
+fi
+if grep -rniE -- '(db_pass|password|secret|api_key|token)\s*=\s*["'\''][^"'\'']+["'\'']' config/ 2>/dev/null \
+    | grep -vE 'Env::get|getBool|SESSION_NAME|GYMSESSID|csrf_token|^\s*(//|\*|#)' >/dev/null 2>&1; then
+    echo -e "${RED}  ERROR: Posibles credenciales hardcodeadas en config/${NC}"
+    SAST_ERR=$((SAST_ERR + 1))
+fi
+if [ "$SAST_ERR" -eq 0 ]; then
+    echo -e "${GREEN}  OK: Controles SAST aprobados${NC}"
     PASSED=$((PASSED + 1))
 else
     FAILED=$((FAILED + 1))
 fi
-echo ""
 
-# Job 3: Verificación de Seguridad - Funciones Peligrosas
-echo -e "${YELLOW}[3/7] Buscando funciones peligrosas...${NC}"
-DANGEROUS_FUNCTIONS=0
-while IFS= read -r file; do
-    if grep -q "eval\|exec\|system\|shell_exec\|passthru" "$file" 2>/dev/null; then
-        echo -e "${RED}  ⚠️  Función peligrosa encontrada en: $file${NC}"
-        DANGEROUS_FUNCTIONS=$((DANGEROUS_FUNCTIONS + 1))
-        WARNINGS=$((WARNINGS + 1))
-    fi
-done < <(find . -name "*.php" -not -path "./vendor/*")
-
-if [ $DANGEROUS_FUNCTIONS -eq 0 ]; then
-    echo -e "${GREEN}  ✅ No se encontraron funciones peligrosas${NC}"
-    PASSED=$((PASSED + 1))
-else
-    echo -e "${YELLOW}  ⚠️  Se encontraron $DANGEROUS_FUNCTIONS archivos con funciones peligrosas${NC}"
-fi
-echo ""
-
-# Job 4: Verificación de Prepared Statements
-echo -e "${YELLOW}[4/7] Verificando uso de prepared statements...${NC}"
-UNSAFE_QUERIES=0
-while IFS= read -r file; do
-    if grep -q "->query(" "$file" 2>/dev/null && ! grep -q "prepare" "$file" 2>/dev/null; then
-        echo -e "${YELLOW}  ⚠️  Posible consulta sin prepared statement en: $file${NC}"
-        UNSAFE_QUERIES=$((UNSAFE_QUERIES + 1))
-        WARNINGS=$((WARNINGS + 1))
-    fi
-done < <(find models controllers -name "*.php" 2>/dev/null)
-
-if [ $UNSAFE_QUERIES -eq 0 ]; then
-    echo -e "${GREEN}  ✅ Todas las consultas usan prepared statements${NC}"
-    PASSED=$((PASSED + 1))
-else
-    echo -e "${YELLOW}  ⚠️  Se encontraron $UNSAFE_QUERIES posibles consultas sin prepared statements${NC}"
-fi
-echo ""
-
-# Job 5: Verificación de Sanitización
-echo -e "${YELLOW}[5/7] Verificando sanitización de salidas...${NC}"
-UNSAFE_OUTPUTS=0
-while IFS= read -r file; do
-    # Buscar echos sin htmlspecialchars (simplificado)
-    if grep -q "echo.*\$" "$file" 2>/dev/null && ! grep -q "htmlspecialchars" "$file" 2>/dev/null; then
-        # Verificar si realmente hay salidas sin sanitizar
-        if grep -q "echo.*\$_" "$file" 2>/dev/null || grep -q "echo.*\$member\|echo.*\$class\|echo.*\$payment" "$file" 2>/dev/null; then
-            echo -e "${YELLOW}  ⚠️  Posible salida sin sanitizar en: $file${NC}"
-            UNSAFE_OUTPUTS=$((UNSAFE_OUTPUTS + 1))
-            WARNINGS=$((WARNINGS + 1))
-        fi
-    fi
-done < <(find views -name "*.php" 2>/dev/null)
-
-if [ $UNSAFE_OUTPUTS -eq 0 ]; then
-    echo -e "${GREEN}  ✅ Las salidas están sanitizadas${NC}"
-    PASSED=$((PASSED + 1))
-else
-    echo -e "${YELLOW}  ⚠️  Se encontraron $UNSAFE_OUTPUTS posibles salidas sin sanitizar${NC}"
-fi
-echo ""
-
-# Job 6: Verificación de Base de Datos
-echo -e "${YELLOW}[6/7] Verificando script de base de datos...${NC}"
-if [ -f "database/schema.sql" ]; then
-    echo -e "${GREEN}  ✅ Script SQL encontrado${NC}"
-    
-    # Verificar que PostgreSQL esté ejecutándose
-    if pg_isready -h localhost -p 5432 > /dev/null 2>&1; then
-        echo -e "${GREEN}  ✅ PostgreSQL está ejecutándose${NC}"
-        
-        # Verificar que la base de datos existe
-        if psql -d gimnasio_db -c "\dt" > /dev/null 2>&1; then
-            TABLES=$(psql -d gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" 2>/dev/null | tr -d ' ')
-            if [ ! -z "$TABLES" ] && [ "$TABLES" -ge 4 ]; then
-                echo -e "${GREEN}  ✅ Base de datos configurada correctamente ($TABLES tablas)${NC}"
-                PASSED=$((PASSED + 1))
-            else
-                echo -e "${YELLOW}  ⚠️  Base de datos tiene menos tablas de las esperadas${NC}"
-                WARNINGS=$((WARNINGS + 1))
-            fi
-        else
-            echo -e "${YELLOW}  ⚠️  Base de datos no accesible${NC}"
-            WARNINGS=$((WARNINGS + 1))
-        fi
+# 4. PHP_CodeSniffer (PSR-12)
+echo -e "${YELLOW}[4/7] Ejecutando PHP_CodeSniffer (PSR-12)...${NC}"
+if [ -x "./vendor/bin/phpcs" ]; then
+    if ./vendor/bin/phpcs; then
+        echo -e "${GREEN}  OK: PSR-12 aprobado${NC}"
+        PASSED=$((PASSED + 1))
     else
-        echo -e "${YELLOW}  ⚠️  PostgreSQL no está ejecutándose${NC}"
-        WARNINGS=$((WARNINGS + 1))
+        FAILED=$((FAILED + 1))
     fi
 else
-    echo -e "${RED}  ❌ Script SQL no encontrado${NC}"
-    FAILED=$((FAILED + 1))
+    echo -e "${YELLOW}  OMITIDO: ./vendor/bin/phpcs no disponible (ejecuta composer install)${NC}"
+    SKIPPED=$((SKIPPED + 1))
 fi
-echo ""
 
-# Job 7: Verificación de Archivos de Configuración
-echo -e "${YELLOW}[7/7] Verificando archivos de configuración...${NC}"
-CONFIG_OK=true
-[ -f "composer.json" ] && echo -e "${GREEN}  ✅ composer.json existe${NC}" || { echo -e "${YELLOW}  ⚠️  composer.json no encontrado${NC}"; CONFIG_OK=false; }
-[ -f ".phpcs.xml" ] && echo -e "${GREEN}  ✅ .phpcs.xml existe${NC}" || { echo -e "${YELLOW}  ⚠️  .phpcs.xml no encontrado${NC}"; CONFIG_OK=false; }
-[ -f "phpstan.neon" ] && echo -e "${GREEN}  ✅ phpstan.neon existe${NC}" || { echo -e "${YELLOW}  ⚠️  phpstan.neon no encontrado${NC}"; CONFIG_OK=false; }
-[ -d ".github/workflows" ] && echo -e "${GREEN}  ✅ Workflows de GitHub Actions configurados${NC}" || { echo -e "${YELLOW}  ⚠️  Workflows no encontrados${NC}"; CONFIG_OK=false; }
+# 5. PHPStan nivel 5
+echo -e "${YELLOW}[5/7] Ejecutando PHPStan nivel 5...${NC}"
+if [ -x "./vendor/bin/phpstan" ]; then
+    if ./vendor/bin/phpstan analyse --memory-limit=1G; then
+        echo -e "${GREEN}  OK: PHPStan nivel 5 aprobado${NC}"
+        PASSED=$((PASSED + 1))
+    else
+        FAILED=$((FAILED + 1))
+    fi
+else
+    echo -e "${YELLOW}  OMITIDO: ./vendor/bin/phpstan no disponible (ejecuta composer install)${NC}"
+    SKIPPED=$((SKIPPED + 1))
+fi
 
-if [ "$CONFIG_OK" = true ]; then
+# 6. PHPUnit
+echo -e "${YELLOW}[6/7] Ejecutando PHPUnit...${NC}"
+if [ -x "./vendor/bin/phpunit" ]; then
+    if ./vendor/bin/phpunit --testdox; then
+        echo -e "${GREEN}  OK: PHPUnit aprobado${NC}"
+        PASSED=$((PASSED + 1))
+    else
+        FAILED=$((FAILED + 1))
+    fi
+else
+    echo -e "${YELLOW}  OMITIDO: ./vendor/bin/phpunit no disponible (ejecuta composer install)${NC}"
+    SKIPPED=$((SKIPPED + 1))
+fi
+
+# 7. Validación de scripts bash
+echo -e "${YELLOW}[7/7] Verificando sintaxis de scripts shell...${NC}"
+SH_ERR=0
+for s in deploy-cliente.sh deploy-servidor.sh run.sh setup-db.sh run-pipeline.sh; do
+    if [ -f "$s" ]; then
+        if ! bash -n "$s"; then
+            echo -e "${RED}  Error de sintaxis en: $s${NC}"
+            SH_ERR=$((SH_ERR + 1))
+        fi
+    fi
+done
+if [ "$SH_ERR" -eq 0 ]; then
+    echo -e "${GREEN}  OK: Scripts shell con sintaxis válida${NC}"
     PASSED=$((PASSED + 1))
 else
-    WARNINGS=$((WARNINGS + 1))
+    FAILED=$((FAILED + 1))
 fi
-echo ""
 
-# Resumen
-echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  Resumen del Pipeline${NC}"
-echo -e "${BLUE}========================================${NC}"
 echo ""
-echo -e "${GREEN}✅ Verificaciones pasadas: $PASSED${NC}"
-echo -e "${RED}❌ Verificaciones fallidas: $FAILED${NC}"
-echo -e "${YELLOW}⚠️  Advertencias: $WARNINGS${NC}"
-echo ""
+echo -e "${BLUE}========================================${NC}"
+echo -e "${GREEN}Aprobadas: $PASSED${NC} | ${RED}Fallidas: $FAILED${NC} | ${YELLOW}Omitidas (herramienta ausente): $SKIPPED${NC}"
+echo -e "${BLUE}========================================${NC}"
 
-if [ $FAILED -eq 0 ]; then
-    echo -e "${GREEN}🎉 Pipeline completado exitosamente${NC}"
-    echo ""
-    echo -e "${BLUE}Próximos pasos:${NC}"
-    echo -e "1. Sube el código a GitHub:"
-    echo -e "   git add ."
-    echo -e "   git commit -m 'Agregar pipeline DevSecOps'"
-    echo -e "   git push origin main"
-    echo -e ""
-    echo -e "2. Ve a la pestaña Actions en GitHub para ver el pipeline ejecutándose"
-    exit 0
-else
-    echo -e "${RED}❌ Pipeline falló. Revisa los errores arriba.${NC}"
+if [ "$FAILED" -ne 0 ]; then
     exit 1
 fi
-
-
-
-
+exit 0

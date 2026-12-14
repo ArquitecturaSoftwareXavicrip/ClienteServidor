@@ -1,152 +1,308 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * Controlador de Instructores
- * 
- * Este controlador maneja las peticiones HTTP del CLIENTE y coordina
- * la comunicación entre la VISTA (cliente) y el MODELO (servidor).
+ * Controlador de Instructores (completado según ADR-003).
  */
+class InstructorController
+{
+    private Instructor $instructorModel;
+    private ClassModel $classModel;
+    private User $userModel;
 
-require_once __DIR__ . '/../models/Instructor.php';
-
-class InstructorController {
-    private $instructorModel;
-    
-    public function __construct() {
-        $this->instructorModel = new Instructor();
+    public function __construct(
+        ?Instructor $instructorModel = null,
+        ?ClassModel $classModel = null,
+        ?User $userModel = null
+    ) {
+        $this->instructorModel = $instructorModel ?? new Instructor();
+        $this->classModel = $classModel ?? new ClassModel();
+        $this->userModel = $userModel ?? new User();
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para listar instructores
+     * Lista todos los instructores registrados.
      */
-    public function index() {
-        // SERVIDOR: Obtiene datos de la base de datos
+    public function index(): void
+    {
+        Auth::requirePermission('instructor', 'index');
         $instructors = $this->instructorModel->getAll();
-        
-        // SERVIDOR: Genera respuesta HTML para el CLIENTE
-        require_once __DIR__ . '/../views/instructors/index.php';
+        require __DIR__ . '/../views/instructors/index.php';
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para mostrar formulario de creación
+     * Consulta individual de un instructor y sus clases asignadas.
      */
-    public function create() {
-        $errors = [];
-        require_once __DIR__ . '/../views/instructors/create.php';
-    }
-    
-    /**
-     * Maneja la petición POST del CLIENTE para crear un nuevo instructor
-     */
-    public function store() {
-        // SERVIDOR: Valida datos recibidos del CLIENTE
-        $errors = $this->validate($_POST);
-        
-        if (empty($errors)) {
-            // SERVIDOR: Guarda en base de datos
-            $id = $this->instructorModel->create($_POST);
-            
-            // SERVIDOR: Redirige al CLIENTE a la lista
-            header('Location: /index.php?controller=instructor&action=index&success=created');
-            exit;
+    public function show(): void
+    {
+        Auth::requirePermission('instructor', 'show');
+        $id = Validator::positiveInt($_GET['id'] ?? null);
+
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de instructor inválido.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        // SERVIDOR: Devuelve formulario con errores al CLIENTE
-        require_once __DIR__ . '/../views/instructors/create.php';
-    }
-    
-    /**
-     * Maneja la petición GET del CLIENTE para mostrar formulario de edición
-     */
-    public function edit() {
-        $id = $_GET['id'] ?? null;
-        
-        if (!$id) {
-            header('Location: /index.php?controller=instructor&action=index&error=not_found');
-            exit;
-        }
-        
-        // SERVIDOR: Obtiene datos del instructor
+
         $instructor = $this->instructorModel->getById($id);
-        
-        if (!$instructor) {
-            header('Location: /index.php?controller=instructor&action=index&error=not_found');
-            exit;
+        if (!is_array($instructor)) {
+            Security::setFlash('error', 'Instructor no encontrado.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        $errors = [];
-        require_once __DIR__ . '/../views/instructors/edit.php';
+
+        $assignedClasses = $this->classModel->getByInstructorId($id);
+        require __DIR__ . '/../views/instructors/show.php';
     }
-    
+
     /**
-     * Maneja la petición POST del CLIENTE para actualizar un instructor
+     * Muestra el formulario para registrar un instructor.
      */
-    public function update() {
-        $id = $_POST['id'] ?? null;
-        
-        if (!$id) {
-            header('Location: /index.php?controller=instructor&action=index&error=not_found');
-            exit;
+    public function create(): void
+    {
+        Auth::requirePermission('instructor', 'create');
+        $instructorUsers = $this->userModel->getActiveInstructorUsers();
+        $errors = [];
+        $formData = [
+            'user_id' => '',
+            'name' => '',
+            'email' => '',
+            'phone' => '',
+            'specialization' => '',
+            'hire_date' => date('Y-m-d'),
+        ];
+        require __DIR__ . '/../views/instructors/create.php';
+    }
+
+    /**
+     * Registra un nuevo instructor (POST + CSRF).
+     */
+    public function store(): void
+    {
+        Auth::requirePermission('instructor', 'store');
+        Security::requirePostAndCsrf();
+
+        $formData = [
+            'user_id' => Validator::trimmedString($_POST['user_id'] ?? ''),
+            'name' => Validator::trimmedString($_POST['name'] ?? ''),
+            'email' => strtolower(Validator::trimmedString($_POST['email'] ?? '')),
+            'phone' => Validator::trimmedString($_POST['phone'] ?? ''),
+            'specialization' => Validator::trimmedString($_POST['specialization'] ?? ''),
+            'hire_date' => Validator::trimmedString($_POST['hire_date'] ?? ''),
+        ];
+
+        [$errors, $sanitized] = $this->validate($formData, null, false);
+
+        if (empty($errors) && $sanitized !== null) {
+            $this->instructorModel->create($sanitized);
+            Security::setFlash('success', 'Instructor registrado exitosamente.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        // SERVIDOR: Valida datos del CLIENTE
-        $errors = $this->validate($_POST, $id);
-        
-        if (empty($errors)) {
-            // SERVIDOR: Actualiza en base de datos
-            $this->instructorModel->update($id, $_POST);
-            
-            // SERVIDOR: Redirige al CLIENTE
-            header('Location: /index.php?controller=instructor&action=index&success=updated');
-            exit;
+
+        $instructorUsers = $this->userModel->getActiveInstructorUsers();
+        require __DIR__ . '/../views/instructors/create.php';
+    }
+
+    /**
+     * Muestra el formulario de edición de un instructor.
+     */
+    public function edit(): void
+    {
+        Auth::requirePermission('instructor', 'edit');
+        $id = Validator::positiveInt($_GET['id'] ?? null);
+
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de instructor inválido.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        // SERVIDOR: Devuelve formulario con errores
+
         $instructor = $this->instructorModel->getById($id);
-        require_once __DIR__ . '/../views/instructors/edit.php';
-    }
-    
-    /**
-     * Maneja la petición GET del CLIENTE para eliminar un instructor
-     */
-    public function delete() {
-        $id = $_GET['id'] ?? null;
-        
-        if ($id) {
-            // SERVIDOR: Elimina de la base de datos
-            $this->instructorModel->delete($id);
-            header('Location: /index.php?controller=instructor&action=index&success=deleted');
-        } else {
-            header('Location: /index.php?controller=instructor&action=index&error=delete_failed');
+        if (!is_array($instructor)) {
+            Security::setFlash('error', 'Instructor no encontrado.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        exit;
-    }
-    
-    /**
-     * SERVIDOR: Valida los datos recibidos del CLIENTE
-     * 
-     * @param array $data Datos del formulario del CLIENTE
-     * @param int|null $excludeId ID a excluir en validación de email
-     * @return array Errores de validación
-     */
-    private function validate($data, $excludeId = null) {
+
+        $instructorUsers = $this->userModel->getActiveInstructorUsers();
         $errors = [];
-        
-        if (empty($data['name'])) {
-            $errors['name'] = 'El nombre es requerido';
+        $formData = [
+            'id' => (int) $instructor['id'],
+            'user_id' => isset($instructor['user_id']) ? (string) $instructor['user_id'] : '',
+            'name' => (string) $instructor['name'],
+            'email' => (string) $instructor['email'],
+            'phone' => (string) ($instructor['phone'] ?? ''),
+            'specialization' => (string) ($instructor['specialization'] ?? ''),
+            'hire_date' => (string) $instructor['hire_date'],
+            'status' => (string) $instructor['status'],
+        ];
+        require __DIR__ . '/../views/instructors/edit.php';
+    }
+
+    /**
+     * Actualiza los datos de un instructor (POST + CSRF).
+     */
+    public function update(): void
+    {
+        Auth::requirePermission('instructor', 'update');
+        Security::requirePostAndCsrf();
+
+        $id = Validator::positiveInt($_POST['id'] ?? null);
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de instructor inválido.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        if (empty($data['email'])) {
-            $errors['email'] = 'El email es requerido';
-        } elseif (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'El email no es válido';
-        } elseif ($this->instructorModel->emailExists($data['email'], $excludeId)) {
-            $errors['email'] = 'El email ya está registrado';
+
+        $existing = $this->instructorModel->getById($id);
+        if (!is_array($existing)) {
+            Security::setFlash('error', 'Instructor no encontrado.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        if (empty($data['hire_date'])) {
-            $errors['hire_date'] = 'La fecha de contratación es requerida';
+
+        $formData = [
+            'id' => $id,
+            'user_id' => Validator::trimmedString($_POST['user_id'] ?? ''),
+            'name' => Validator::trimmedString($_POST['name'] ?? ''),
+            'email' => strtolower(Validator::trimmedString($_POST['email'] ?? '')),
+            'phone' => Validator::trimmedString($_POST['phone'] ?? ''),
+            'specialization' => Validator::trimmedString($_POST['specialization'] ?? ''),
+            'hire_date' => Validator::trimmedString($_POST['hire_date'] ?? ''),
+            'status' => Validator::trimmedString($_POST['status'] ?? ''),
+        ];
+
+        [$errors, $sanitized] = $this->validate($formData, $id, true);
+
+        if (empty($errors) && $sanitized !== null) {
+            $this->instructorModel->update($id, $sanitized);
+            Security::setFlash('success', 'Instructor actualizado exitosamente.');
+            Security::redirect('/index.php?controller=instructor&action=index');
         }
-        
-        return $errors;
+
+        $instructorUsers = $this->userModel->getActiveInstructorUsers();
+        require __DIR__ . '/../views/instructors/edit.php';
+    }
+
+    /**
+     * Desactiva lógicamente a un instructor (POST + CSRF) preservando historial de clases.
+     */
+    public function deactivate(): void
+    {
+        Auth::requirePermission('instructor', 'deactivate');
+        Security::requirePostAndCsrf();
+
+        $id = Validator::positiveInt($_POST['id'] ?? null);
+        if ($id === null || !is_array($this->instructorModel->getById($id))) {
+            Security::setFlash('error', 'Instructor no encontrado.');
+            Security::redirect('/index.php?controller=instructor&action=index');
+        }
+
+        $this->instructorModel->updateStatus($id, 'inactive');
+        Security::setFlash('success', 'Instructor desactivado correctamente.');
+        Security::redirect('/index.php?controller=instructor&action=index');
+    }
+
+    /**
+     * Reactiva un instructor (POST + CSRF).
+     */
+    public function activate(): void
+    {
+        Auth::requirePermission('instructor', 'activate');
+        Security::requirePostAndCsrf();
+
+        $id = Validator::positiveInt($_POST['id'] ?? null);
+        if ($id === null || !is_array($this->instructorModel->getById($id))) {
+            Security::setFlash('error', 'Instructor no encontrado.');
+            Security::redirect('/index.php?controller=instructor&action=index');
+        }
+
+        $this->instructorModel->updateStatus($id, 'active');
+        Security::setFlash('success', 'Instructor activado correctamente.');
+        Security::redirect('/index.php?controller=instructor&action=index');
+    }
+
+    /**
+     * Valida datos del instructor en el servidor.
+     *
+     * @param array<string, mixed> $data
+     * @return array{0: array<string, string>, 1: ?array{
+     *     user_id: ?int,
+     *     name: string,
+     *     email: string,
+     *     phone: ?string,
+     *     specialization: ?string,
+     *     hire_date: string,
+     *     status: string
+     * }}
+     */
+    private function validate(array $data, ?int $excludeId, bool $requireStatus): array
+    {
+        $errors = [];
+
+        $name = (string) ($data['name'] ?? '');
+        if (!Validator::lengthBetween($name, 2, 100)) {
+            $errors['name'] = 'El nombre es requerido (2 a 100 caracteres).';
+        }
+
+        $email = (string) ($data['email'] ?? '');
+        if (!Validator::isValidEmail($email, 100)) {
+            $errors['email'] = 'El email es requerido y debe tener un formato válido.';
+        } elseif ($this->instructorModel->emailExists($email, $excludeId)) {
+            $errors['email'] = 'El email ya está registrado para otro instructor.';
+        }
+
+        $phone = (string) ($data['phone'] ?? '');
+        if ($phone !== '' && !Validator::lengthBetween($phone, 5, 20)) {
+            $errors['phone'] = 'El teléfono debe tener entre 5 y 20 caracteres.';
+        }
+
+        $specialization = (string) ($data['specialization'] ?? '');
+        if ($specialization !== '' && !Validator::lengthBetween($specialization, 2, 100)) {
+            $errors['specialization'] = 'La especialización debe tener entre 2 y 100 caracteres.';
+        }
+
+        $hireDate = (string) ($data['hire_date'] ?? '');
+        if (!Validator::isValidDate($hireDate)) {
+            $errors['hire_date'] = 'La fecha de contratación es requerida (YYYY-MM-DD).';
+        }
+
+        $userId = null;
+        $rawUserId = (string) ($data['user_id'] ?? '');
+        if ($rawUserId !== '') {
+            $parsedUserId = Validator::positiveInt($rawUserId);
+            if ($parsedUserId === null) {
+                $errors['user_id'] = 'El usuario vinculado no es válido.';
+            } else {
+                $userRecord = $this->userModel->getById($parsedUserId);
+                if (!is_array($userRecord) || ($userRecord['role'] ?? '') !== Permissions::ROLE_INSTRUCTOR) {
+                    $errors['user_id'] = 'Solo puede vincularse un usuario con rol instructor.';
+                } elseif ($this->instructorModel->userIdLinked($parsedUserId, $excludeId)) {
+                    $errors['user_id'] = 'Ese usuario ya está vinculado a otro instructor.';
+                } else {
+                    $userId = $parsedUserId;
+                }
+            }
+        }
+
+        $status = 'active';
+        if ($requireStatus) {
+            $status = (string) ($data['status'] ?? '');
+            if (!Validator::inWhitelist($status, ['active', 'inactive'])) {
+                $errors['status'] = 'El estado seleccionado no es válido.';
+            }
+        }
+
+        if (!empty($errors)) {
+            return [$errors, null];
+        }
+
+        return [
+            [],
+            [
+                'user_id' => $userId,
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+                'specialization' => $specialization,
+                'hire_date' => $hireDate,
+                'status' => $status,
+            ],
+        ];
     }
 }

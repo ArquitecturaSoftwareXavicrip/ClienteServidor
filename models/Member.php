@@ -1,115 +1,122 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * Modelo de Miembro
- * 
- * Este modelo representa la capa de acceso a datos para los miembros.
- * Se ejecuta en el SERVIDOR y se comunica con la base de datos.
+ * Modelo de Miembro (acceso a datos PostgreSQL vía PDO).
  */
+class Member
+{
+    private PDO $db;
 
-require_once __DIR__ . '/../config/database.php';
-
-class Member {
-    private $db;
-    
-    public function __construct() {
-        $database = Database::getInstance();
-        $this->db = $database->getConnection();
+    public function __construct(?PDO $connection = null)
+    {
+        $this->db = $connection ?? Database::getInstance()->getConnection();
     }
-    
+
     /**
-     * Obtiene todos los miembros desde el SERVIDOR de base de datos
-     * 
-     * @return array Lista de miembros
+     * Obtiene todos los miembros con su fecha máxima de cobertura de membresía.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function getAll() {
-        $stmt = $this->db->query("SELECT * FROM members ORDER BY created_at DESC");
+    public function getAll(): array
+    {
+        $sql = 'SELECT m.*,
+                       MAX(p.coverage_end_date) AS latest_coverage_end
+                FROM members m
+                LEFT JOIN payments p ON p.member_id = m.id
+                GROUP BY m.id
+                ORDER BY m.created_at DESC, m.id DESC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
+
         return $stmt->fetchAll();
     }
-    
+
     /**
-     * Obtiene un miembro por ID desde el SERVIDOR
-     * 
-     * @param int $id ID del miembro
-     * @return array|false Datos del miembro o false si no existe
+     * Obtiene un miembro por su ID.
+     *
+     * @return array<string, mixed>|false
      */
-    public function getById($id) {
-        $stmt = $this->db->prepare("SELECT * FROM members WHERE id = :id");
+    public function getById(int $id)
+    {
+        $stmt = $this->db->prepare('SELECT * FROM members WHERE id = :id');
         $stmt->execute(['id' => $id]);
+
         return $stmt->fetch();
     }
-    
+
     /**
-     * Crea un nuevo miembro en el SERVIDOR de base de datos
-     * 
-     * @param array $data Datos del miembro (name, email, phone, registration_date)
-     * @return int ID del miembro creado
+     * Crea un nuevo miembro en PostgreSQL.
+     *
+     * @param array{name: string, email: string, phone: ?string, registration_date: string} $data
      */
-    public function create($data) {
-        $sql = "INSERT INTO members (name, email, phone, registration_date) 
-                VALUES (:name, :email, :phone, :registration_date)";
+    public function create(array $data): int
+    {
+        $sql = 'INSERT INTO members (name, email, phone, registration_date)
+                VALUES (:name, :email, :phone, :registration_date)';
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
             'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'registration_date' => $data['registration_date']
+            'email' => strtolower($data['email']),
+            'phone' => $data['phone'] !== '' ? $data['phone'] : null,
+            'registration_date' => $data['registration_date'],
         ]);
-        return $this->db->lastInsertId();
+
+        return (int) $this->db->lastInsertId();
     }
-    
+
     /**
-     * Actualiza un miembro existente en el SERVIDOR
-     * 
-     * @param int $id ID del miembro
-     * @param array $data Datos actualizados
-     * @return bool True si se actualizó correctamente
+     * Actualiza un miembro existente.
+     *
+     * @param array{name: string, email: string, phone: ?string, registration_date: string, status: string} $data
      */
-    public function update($id, $data) {
-        $sql = "UPDATE members 
-                SET name = :name, email = :email, phone = :phone, 
-                    registration_date = :registration_date, status = :status
-                WHERE id = :id";
+    public function update(int $id, array $data): bool
+    {
+        $sql = 'UPDATE members
+                SET name = :name,
+                    email = :email,
+                    phone = :phone,
+                    registration_date = :registration_date,
+                    status = :status
+                WHERE id = :id';
         $stmt = $this->db->prepare($sql);
+
         return $stmt->execute([
             'id' => $id,
             'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
+            'email' => strtolower($data['email']),
+            'phone' => $data['phone'] !== '' ? $data['phone'] : null,
             'registration_date' => $data['registration_date'],
-            'status' => $data['status'] ?? 'active'
+            'status' => $data['status'],
         ]);
     }
-    
+
     /**
-     * Elimina un miembro del SERVIDOR de base de datos
-     * 
-     * @param int $id ID del miembro
-     * @return bool True si se eliminó correctamente
+     * Elimina un miembro por ID.
      */
-    public function delete($id) {
-        $stmt = $this->db->prepare("DELETE FROM members WHERE id = :id");
+    public function delete(int $id): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM members WHERE id = :id');
         return $stmt->execute(['id' => $id]);
     }
-    
+
     /**
-     * Verifica si un email ya existe en el SERVIDOR
-     * 
-     * @param string $email Email a verificar
-     * @param int|null $excludeId ID a excluir de la verificación (para edición)
-     * @return bool True si el email existe
+     * Verifica si un email ya existe en la tabla members.
      */
-    public function emailExists($email, $excludeId = null) {
-        $sql = "SELECT COUNT(*) FROM members WHERE email = :email";
+    public function emailExists(string $email, ?int $excludeId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM members WHERE LOWER(email) = LOWER(:email)';
         $params = ['email' => $email];
-        
+
         if ($excludeId !== null) {
-            $sql .= " AND id != :exclude_id";
+            $sql .= ' AND id <> :exclude_id';
             $params['exclude_id'] = $excludeId;
         }
-        
+
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchColumn() > 0;
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 }
-

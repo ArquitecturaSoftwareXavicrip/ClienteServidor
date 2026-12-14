@@ -1,6 +1,6 @@
 # Criterios Obligatorios de Seguridad
 
-> **Aclaración de estado**: Las medidas descritas en este documento son **requisitos obligatorios para la Fase 3 y fases posteriores**, definidos a partir de las brechas detectadas en la auditoría de Fase 1. **No están implementadas actualmente** en el código base (salvo el uso base de prepared statements en consultas parametrizadas existentes y escape parcial en vistas).
+> **Estado actualizado (Fase 3)**: Los controles de aplicación (variables de entorno `.env`/`Env`, escape `Security::e()`, CSRF con `hash_equals()`, mutaciones `POST`, sesiones endurecidas, autenticación `AuthController`/`UserController`, RBAC centralizado `Permissions` con roles `admin`/`employee`/`instructor`, validación estricta `Validator`, cabeceras HTTP y manejo global de `Throwable`) fueron **implementados en la rama `feature/fase-3-saneamiento`**. Su ejecución en vivo con PHP 8.1+, PostgreSQL 14+ y Nginx en dos nodos permanece pendiente de verificación en entorno con runtime instalado (ver `INFORME_SANEAMIENTO_FASE3.md`).
 
 ---
 

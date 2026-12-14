@@ -1,77 +1,100 @@
 <?php
-/**
- * Vista: Crear Clase
- * 
- * CLIENTE: Formulario para crear nueva clase
- */
-
-require_once __DIR__ . '/../layouts/header.php';
+require __DIR__ . '/../layouts/header.php';
 ?>
 
 <h2>Nueva Clase</h2>
 
-<form method="POST" action="/index.php?controller=class&action=store" class="form">
+<form method="POST" action="/index.php?controller=class&amp;action=store" class="form">
+    <?php echo Security::csrfField(); ?>
+
     <div class="form-group">
-        <label for="name">Nombre de la Clase *</label>
-        <input type="text" id="name" name="name" required 
-               value="<?php echo htmlspecialchars($_POST['name'] ?? ''); ?>"
+        <label for="name">Nombre de la Clase <span aria-hidden="true">*</span></label>
+        <input type="text"
+               id="name"
+               name="name"
+               required
+               maxlength="100"
+               value="<?php echo Security::e($formData['name'] ?? ''); ?>"
                class="<?php echo isset($errors['name']) ? 'error' : ''; ?>">
         <?php if (isset($errors['name'])): ?>
-            <span class="error-message"><?php echo htmlspecialchars($errors['name']); ?></span>
+            <span class="error-message"><?php echo Security::e($errors['name']); ?></span>
         <?php endif; ?>
     </div>
-    
+
     <div class="form-group">
-        <label for="instructor">Instructor *</label>
-        <input type="text" id="instructor" name="instructor" required 
-               value="<?php echo htmlspecialchars($_POST['instructor'] ?? ''); ?>"
-               class="<?php echo isset($errors['instructor']) ? 'error' : ''; ?>">
-        <?php if (isset($errors['instructor'])): ?>
-            <span class="error-message"><?php echo htmlspecialchars($errors['instructor']); ?></span>
+        <label for="instructor_id">Instructor <span aria-hidden="true">*</span></label>
+        <select id="instructor_id"
+                name="instructor_id"
+                required
+                class="<?php echo isset($errors['instructor_id']) ? 'error' : ''; ?>">
+            <option value="">Seleccione un instructor activo</option>
+            <?php foreach ($instructors as $inst): ?>
+                <option value="<?php echo Security::e($inst['id']); ?>"
+                        <?php echo (string) ($formData['instructor_id'] ?? '') === (string) $inst['id'] ? 'selected' : ''; ?>>
+                    <?php echo Security::e($inst['name'] . (!empty($inst['specialization']) ? ' — ' . $inst['specialization'] : '')); ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <?php if (isset($errors['instructor_id'])): ?>
+            <span class="error-message"><?php echo Security::e($errors['instructor_id']); ?></span>
         <?php endif; ?>
     </div>
-    
+
     <div class="form-group">
-        <label for="schedule_time">Horario *</label>
-        <input type="time" id="schedule_time" name="schedule_time" required 
-               value="<?php echo htmlspecialchars($_POST['schedule_time'] ?? ''); ?>"
+        <label for="schedule_time">Horario <span aria-hidden="true">*</span></label>
+        <input type="time"
+               id="schedule_time"
+               name="schedule_time"
+               required
+               value="<?php echo Security::e($formData['schedule_time'] ?? ''); ?>"
                class="<?php echo isset($errors['schedule_time']) ? 'error' : ''; ?>">
         <?php if (isset($errors['schedule_time'])): ?>
-            <span class="error-message"><?php echo htmlspecialchars($errors['schedule_time']); ?></span>
+            <span class="error-message"><?php echo Security::e($errors['schedule_time']); ?></span>
         <?php endif; ?>
     </div>
-    
+
     <div class="form-group">
-        <label for="schedule_days">Días de la Semana *</label>
-        <input type="text" id="schedule_days" name="schedule_days" required 
+        <label for="schedule_days">Días de la Semana <span aria-hidden="true">*</span></label>
+        <input type="text"
+               id="schedule_days"
+               name="schedule_days"
+               required
+               maxlength="50"
                placeholder="Ej: Lunes, Miércoles, Viernes"
-               value="<?php echo htmlspecialchars($_POST['schedule_days'] ?? ''); ?>"
+               value="<?php echo Security::e($formData['schedule_days'] ?? ''); ?>"
                class="<?php echo isset($errors['schedule_days']) ? 'error' : ''; ?>">
         <?php if (isset($errors['schedule_days'])): ?>
-            <span class="error-message"><?php echo htmlspecialchars($errors['schedule_days']); ?></span>
+            <span class="error-message"><?php echo Security::e($errors['schedule_days']); ?></span>
         <?php endif; ?>
     </div>
-    
+
     <div class="form-group">
-        <label for="capacity">Capacidad *</label>
-        <input type="number" id="capacity" name="capacity" required min="1" 
-               value="<?php echo htmlspecialchars($_POST['capacity'] ?? ''); ?>"
+        <label for="capacity">Capacidad <span aria-hidden="true">*</span></label>
+        <input type="number"
+               id="capacity"
+               name="capacity"
+               required
+               min="1"
+               max="500"
+               value="<?php echo Security::e($formData['capacity'] ?? ''); ?>"
                class="<?php echo isset($errors['capacity']) ? 'error' : ''; ?>">
         <?php if (isset($errors['capacity'])): ?>
-            <span class="error-message"><?php echo htmlspecialchars($errors['capacity']); ?></span>
+            <span class="error-message"><?php echo Security::e($errors['capacity']); ?></span>
         <?php endif; ?>
     </div>
-    
+
     <div class="form-group">
         <label for="description">Descripción</label>
-        <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($_POST['description'] ?? ''); ?></textarea>
+        <textarea id="description" name="description" rows="3" maxlength="1000"><?php echo Security::e($formData['description'] ?? ''); ?></textarea>
+        <?php if (isset($errors['description'])): ?>
+            <span class="error-message"><?php echo Security::e($errors['description']); ?></span>
+        <?php endif; ?>
     </div>
-    
+
     <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Guardar</button>
-        <a href="/index.php?controller=class&action=index" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary">Guardar clase</button>
+        <a href="/index.php?controller=class&amp;action=index" class="btn btn-secondary">Cancelar</a>
     </div>
 </form>
 
-<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
-
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

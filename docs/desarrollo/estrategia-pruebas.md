@@ -1,6 +1,6 @@
 # Estrategia de Pruebas del Proyecto
 
-> **Estado**: Estrategia obligatoria para la Fase 3 y fases posteriores. Actualmente el repositorio **no cuenta con pruebas automatizadas** (`phpunit.xml` y `tests/` no existen).
+> **Estado actualizado (Fase 3)**: Se creó `phpunit.xml` y la suite inicial en `tests/` (`tests/bootstrap.php`, `tests/Unit/SecurityAndValidatorTest.php`, `tests/Unit/PermissionsAndAuthTest.php`, `tests/Unit/PaymentCoverageTest.php` y `tests/Integration/DatabaseSchemaIntegrationTest.php`), integrada de forma bloqueante en `.github/workflows/ci-cd.yml`. Debido a que el entorno local carece de `php`, `composer` y `psql`, las pruebas automatizadas están **implementadas pero pendientes de ejecución en runtime** (CI o equipo con PHP 8.1+ y PostgreSQL 14+).
 
 ---
 

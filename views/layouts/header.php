@@ -1,3 +1,7 @@
+<?php
+$currentUser = Auth::user();
+$flashMessages = Security::consumeFlashes();
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -7,45 +11,54 @@
     <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-    <!-- CLIENTE: Esta es la interfaz que el usuario ve en su navegador -->
     <header class="header">
         <div class="container">
-            <h1 class="logo">🏋️ Gimnasio MVC</h1>
-            <nav class="nav">
-                <a href="/index.php?controller=member&action=index" class="nav-link">Miembros</a>
-                <a href="/index.php?controller=class&action=index" class="nav-link">Clases</a>
-                <a href="/index.php?controller=payment&action=index" class="nav-link">Pagos</a>
-            </nav>
+            <h1 class="logo">Gimnasio MVC</h1>
+            <?php if ($currentUser !== null): ?>
+                <nav class="nav" aria-label="Navegación principal">
+                    <?php if (Auth::can('member', 'index')): ?>
+                        <a href="/index.php?controller=member&amp;action=index" class="nav-link">Miembros</a>
+                    <?php endif; ?>
+                    <?php if (Auth::can('class', 'index')): ?>
+                        <a href="/index.php?controller=class&amp;action=index" class="nav-link">Clases</a>
+                    <?php endif; ?>
+                    <?php if (Auth::can('instructor', 'index')): ?>
+                        <a href="/index.php?controller=instructor&amp;action=index" class="nav-link">Instructores</a>
+                    <?php endif; ?>
+                    <?php if (Auth::can('payment', 'index')): ?>
+                        <a href="/index.php?controller=payment&amp;action=index" class="nav-link">Pagos</a>
+                    <?php endif; ?>
+                    <?php if (Auth::can('user', 'index')): ?>
+                        <a href="/index.php?controller=user&amp;action=index" class="nav-link">Usuarios</a>
+                    <?php endif; ?>
+                </nav>
+                <div class="user-bar">
+                    <span class="user-badge">
+                        <?php echo Security::e($currentUser['full_name']); ?>
+                        (<?php echo Security::e(Permissions::roleLabel($currentUser['role'])); ?>)
+                    </span>
+                    <form method="POST" action="/index.php?controller=auth&amp;action=logout" class="inline-form">
+                        <?php echo Security::csrfField(); ?>
+                        <button type="submit" class="btn btn-sm btn-secondary">Salir</button>
+                    </form>
+                </div>
+            <?php endif; ?>
         </div>
     </header>
-    
+
     <main class="main container">
-        <!-- Mensajes de éxito/error del SERVIDOR al CLIENTE -->
-        <?php if (isset($_GET['success'])): ?>
-            <div class="alert alert-success">
-                <?php
-                $messages = [
-                    'created' => 'Registro creado exitosamente',
-                    'updated' => 'Registro actualizado exitosamente',
-                    'deleted' => 'Registro eliminado exitosamente'
-                ];
-                echo $messages[$_GET['success']] ?? 'Operación exitosa';
-                ?>
+        <?php foreach ($flashMessages as $flash): ?>
+            <?php
+            $alertClass = 'alert-info';
+            if ($flash['type'] === 'success') {
+                $alertClass = 'alert-success';
+            } elseif ($flash['type'] === 'error') {
+                $alertClass = 'alert-error';
+            } elseif ($flash['type'] === 'warning') {
+                $alertClass = 'alert-warning';
+            }
+            ?>
+            <div class="alert <?php echo Security::e($alertClass); ?>" role="status" aria-live="polite">
+                <?php echo Security::e($flash['message']); ?>
             </div>
-        <?php endif; ?>
-        
-        <?php if (isset($_GET['error'])): ?>
-            <div class="alert alert-error">
-                <?php
-                $messages = [
-                    'not_found' => 'Registro no encontrado',
-                    'delete_failed' => 'Error al eliminar el registro'
-                ];
-                echo $messages[$_GET['error']] ?? 'Ha ocurrido un error';
-                ?>
-            </div>
-        <?php endif; ?>
-
-
-
-
+        <?php endforeach; ?>

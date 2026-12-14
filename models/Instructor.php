@@ -1,116 +1,197 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * Modelo de Instructor
- * 
- * Este modelo representa la capa de acceso a datos para los instructores.
- * Se ejecuta en el SERVIDOR y se comunica con la base de datos.
+ * Modelo de Instructor (completado según ADR-003).
+ *
+ * Se relaciona con classes (y posteriormente con workout_routines).
+ * No se relaciona con dietas según decisión aprobada.
  */
+class Instructor
+{
+    private PDO $db;
 
-require_once __DIR__ . '/../config/database.php';
-
-class Instructor {
-    private $db;
-    
-    public function __construct() {
-        $database = Database::getInstance();
-        $this->db = $database->getConnection();
+    public function __construct(?PDO $connection = null)
+    {
+        $this->db = $connection ?? Database::getInstance()->getConnection();
     }
-    
+
     /**
-     * Obtiene todos los instructores desde el SERVIDOR de base de datos
-     * 
-     * @return array Lista de instructores
+     * Obtiene todos los instructores con conteo de clases asignadas.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function getAll() {
-        $stmt = $this->db->query("SELECT * FROM instructors ORDER BY created_at DESC");
+    public function getAll(): array
+    {
+        $sql = 'SELECT i.*,
+                       u.email AS linked_user_email,
+                       COUNT(c.id) AS classes_count
+                FROM instructors i
+                LEFT JOIN users u ON i.user_id = u.id
+                LEFT JOIN classes c ON c.instructor_id = i.id
+                GROUP BY i.id, u.email
+                ORDER BY i.status ASC, i.name ASC, i.id DESC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
+
         return $stmt->fetchAll();
     }
-    
+
     /**
-     * Obtiene un instructor por ID desde el SERVIDOR
-     * 
-     * @param int $id ID del instructor
-     * @return array|false Datos del instructor o false si no existe
+     * Obtiene únicamente los instructores activos (para formularios de asignación).
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function getById($id) {
-        $stmt = $this->db->prepare("SELECT * FROM instructors WHERE id = :id");
+    public function getActive(): array
+    {
+        $sql = "SELECT id, name, email, specialization
+                FROM instructors
+                WHERE status = 'active'
+                ORDER BY name ASC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene un instructor por su ID.
+     *
+     * @return array<string, mixed>|false
+     */
+    public function getById(int $id)
+    {
+        $sql = 'SELECT i.*, u.email AS linked_user_email
+                FROM instructors i
+                LEFT JOIN users u ON i.user_id = u.id
+                WHERE i.id = :id';
+        $stmt = $this->db->prepare($sql);
         $stmt->execute(['id' => $id]);
+
         return $stmt->fetch();
     }
-    
+
     /**
-     * Crea un nuevo instructor en el SERVIDOR de base de datos
-     * 
-     * @param array $data Datos del instructor
-     * @return int ID del instructor creado
+     * Crea un nuevo instructor en PostgreSQL.
+     *
+     * @param array{
+     *     user_id: ?int,
+     *     name: string,
+     *     email: string,
+     *     phone: ?string,
+     *     specialization: ?string,
+     *     hire_date: string
+     * } $data
      */
-    public function create($data) {
-        $sql = "INSERT INTO instructors (name, email, phone, specialization, hire_date) 
-                VALUES (:name, :email, :phone, :specialization, :hire_date)";
+    public function create(array $data): int
+    {
+        $sql = 'INSERT INTO instructors (user_id, name, email, phone, specialization, hire_date)
+                VALUES (:user_id, :name, :email, :phone, :specialization, :hire_date)';
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
+            'user_id' => $data['user_id'],
             'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'specialization' => $data['specialization'] ?? null,
-            'hire_date' => $data['hire_date']
+            'email' => strtolower($data['email']),
+            'phone' => $data['phone'] !== '' ? $data['phone'] : null,
+            'specialization' => $data['specialization'] !== '' ? $data['specialization'] : null,
+            'hire_date' => $data['hire_date'],
         ]);
-        return $this->db->lastInsertId();
+
+        return (int) $this->db->lastInsertId();
     }
-    
+
     /**
-     * Actualiza un instructor existente en el SERVIDOR
-     * 
-     * @param int $id ID del instructor
-     * @param array $data Datos actualizados
-     * @return bool True si se actualizó correctamente
+     * Actualiza un instructor existente.
+     *
+     * @param array{
+     *     user_id: ?int,
+     *     name: string,
+     *     email: string,
+     *     phone: ?string,
+     *     specialization: ?string,
+     *     hire_date: string,
+     *     status: string
+     * } $data
      */
-    public function update($id, $data) {
-        $sql = "UPDATE instructors 
-                SET name = :name, email = :email, phone = :phone, 
-                    specialization = :specialization, hire_date = :hire_date, status = :status
-                WHERE id = :id";
+    public function update(int $id, array $data): bool
+    {
+        $sql = 'UPDATE instructors
+                SET user_id = :user_id,
+                    name = :name,
+                    email = :email,
+                    phone = :phone,
+                    specialization = :specialization,
+                    hire_date = :hire_date,
+                    status = :status,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id';
         $stmt = $this->db->prepare($sql);
+
         return $stmt->execute([
             'id' => $id,
+            'user_id' => $data['user_id'],
             'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'specialization' => $data['specialization'] ?? null,
+            'email' => strtolower($data['email']),
+            'phone' => $data['phone'] !== '' ? $data['phone'] : null,
+            'specialization' => $data['specialization'] !== '' ? $data['specialization'] : null,
             'hire_date' => $data['hire_date'],
-            'status' => $data['status'] ?? 'active'
+            'status' => $data['status'],
         ]);
     }
-    
+
     /**
-     * Elimina un instructor del SERVIDOR de base de datos
-     * 
-     * @param int $id ID del instructor
-     * @return bool True si se eliminó correctamente
+     * Cambia el estado del instructor (desactivación/activación lógica sin perder historial).
      */
-    public function delete($id) {
-        $stmt = $this->db->prepare("DELETE FROM instructors WHERE id = :id");
-        return $stmt->execute(['id' => $id]);
+    public function updateStatus(int $id, string $status): bool
+    {
+        $sql = 'UPDATE instructors
+                SET status = :status,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id';
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            'id' => $id,
+            'status' => $status,
+        ]);
     }
-    
+
     /**
-     * Verifica si un email ya existe en el SERVIDOR
-     * 
-     * @param string $email Email a verificar
-     * @param int|null $excludeId ID a excluir de la verificación (para edición)
-     * @return bool True si el email existe
+     * Verifica si un correo ya existe en la tabla instructors.
      */
-    public function emailExists($email, $excludeId = null) {
-        $sql = "SELECT COUNT(*) FROM instructors WHERE email = :email";
+    public function emailExists(string $email, ?int $excludeId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM instructors WHERE LOWER(email) = LOWER(:email)';
         $params = ['email' => $email];
-        
+
         if ($excludeId !== null) {
-            $sql .= " AND id != :exclude_id";
+            $sql .= ' AND id <> :exclude_id';
             $params['exclude_id'] = $excludeId;
         }
-        
+
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchColumn() > 0;
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    /**
+     * Verifica si un user_id ya está vinculado a otro instructor.
+     */
+    public function userIdLinked(int $userId, ?int $excludeId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM instructors WHERE user_id = :user_id';
+        $params = ['user_id' => $userId];
+
+        if ($excludeId !== null) {
+            $sql .= ' AND id <> :exclude_id';
+            $params['exclude_id'] = $excludeId;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 }
