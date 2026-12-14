@@ -35,7 +35,8 @@ Estado: todas **Aceptadas** · Fecha: 2026-12-14 · Se verifican con `auditoria/
 
 - **Decisión:** el contrato es **HTTP/1.1 petición-respuesta**: `GET` para leer (`?controller=X&action=Y&id=N`) y
   `POST` con `application/x-www-form-urlencoded` para modificar. La respuesta es HTML o una redirección `302`
-  (patrón POST-Redirect-GET). Nginx usa `proxy_pass http://SERVIDOR_IP:SERVIDOR_PUERTO`.
+  (patrón POST-Redirect-GET). Nginx usa `proxy_pass http://SERVIDOR_IP:SERVIDOR_PUERTO`; si el servidor
+  solo es accesible por un túnel (ChromeOS sin reenvío de puertos), el mismo HTTP/1.1 viaja cifrado (`https://`).
 - **Consecuencias:** (+) protocolo simple, visible en DevTools, sin librerías. (−) no hay API para otros clientes
   (móvil); si se necesitara se agregaría REST/JSON como un ADR nuevo.
 - **Descartados:** REST/JSON (no hay cliente grueso que lo consuma), gRPC (no corre en el navegador sin proxy),

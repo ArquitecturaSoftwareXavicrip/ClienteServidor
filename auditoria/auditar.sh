@@ -71,10 +71,12 @@ fi
 # ---------------------------------------------------------------------------
 # ADR-02 · ADR-04 · Contrato y protocolo
 # ---------------------------------------------------------------------------
-if grep -qE 'proxy_pass http://' docker/cliente/nginx.conf; then
-    chk ADR-02/04 "El cliente habla con el servidor por HTTP/1.1 (proxy_pass)" "CUMPLE" "docker/cliente/nginx.conf: proxy_pass http://"
+# proxy_pass http:// (red local) o ${SERVIDOR_ESQUEMA}:// (http o https por túnel): ambos son HTTP/1.1
+if grep -qE '^[^#]*proxy_pass (https?|\$\{SERVIDOR_ESQUEMA\})://' docker/cliente/nginx.conf \
+   && grep -qE '^[^#]*proxy_http_version 1\.1' docker/cliente/nginx.conf; then
+    chk ADR-02/04 "El cliente habla con el servidor por HTTP/1.1 (proxy_pass)" "CUMPLE" "docker/cliente/nginx.conf: proxy_pass http(s):// + proxy_http_version 1.1"
 else
-    chk ADR-02/04 "El cliente habla con el servidor por HTTP/1.1 (proxy_pass)" "NO CUMPLE" "no se encontró proxy_pass http://"
+    chk ADR-02/04 "El cliente habla con el servidor por HTTP/1.1 (proxy_pass)" "NO CUMPLE" "no se encontró proxy_pass http(s):// con HTTP/1.1"
 fi
 n=$(coincidencias -i 'websocket|graphql|grpc|EventSource|text/event-stream' controllers models views public docker)
 [ "$n" -eq 0 ] && chk ADR-02/04 "No se mezclan otros protocolos (WebSocket, gRPC, GraphQL, SSE)" "CUMPLE" "0 usos" \
