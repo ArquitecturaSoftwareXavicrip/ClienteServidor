@@ -34,7 +34,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
 <form method="POST" action="/index.php?controller=exercise&action=delete" class="actions"
       onsubmit="return confirm('¿Está seguro de eliminar este ejercicio?')">
-    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <input type="hidden" name="id" value="<?php echo htmlspecialchars($exercise['id']); ?>">
     <a href="/index.php?controller=exercise&action=index" class="btn btn-secondary">Volver</a>
     <button type="submit" class="btn btn-danger">Eliminar</button>

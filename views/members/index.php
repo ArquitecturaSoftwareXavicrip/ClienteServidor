@@ -49,10 +49,13 @@ require_once __DIR__ . '/../layouts/header.php';
                     </td>
                     <td class="actions-cell">
                         <!-- CLIENTE: Enlaces que envían peticiones al SERVIDOR -->
-                        <a href="/index.php?controller=member&action=edit&id=<?php echo $member['id']; ?>" class="btn btn-sm btn-secondary">Editar</a>
-                        <a href="/index.php?controller=member&action=delete&id=<?php echo $member['id']; ?>" 
-                           class="btn btn-sm btn-danger" 
-                           onclick="return confirm('¿Está seguro de eliminar este miembro?')">Eliminar</a>
+                        <a href="/index.php?controller=member&action=edit&id=<?php echo htmlspecialchars($member['id']); ?>" class="btn btn-sm btn-secondary">Editar</a>
+                        <form method="POST" action="/index.php?controller=member&action=delete" style="display:inline"
+                              onsubmit="return confirm('¿Está seguro de eliminar este miembro?')">
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
+                            <input type="hidden" name="id" value="<?php echo htmlspecialchars($member['id']); ?>">
+                            <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                        </form>
                     </td>
                 </tr>
             <?php endforeach; ?>

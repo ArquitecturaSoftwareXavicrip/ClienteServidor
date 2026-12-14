@@ -11,14 +11,33 @@
     <header class="header">
         <div class="container">
             <h1 class="logo">🏋️ Gimnasio MVC</h1>
+            <?php
+            // El menú solo muestra lo que el rol puede usar; la autorización real la hace el SERVIDOR (router)
+            $navUser = SecureController::user();
+            $navLinks = [
+                'member' => 'Miembros', 'class' => 'Clases', 'payment' => 'Pagos',
+                'routine' => 'Rutinas', 'exercise' => 'Ejercicios', 'workout' => 'Entrenamientos',
+                'service' => 'Servicios', 'locker' => 'Casilleros', 'diet' => 'Alimentación',
+                'product' => 'Productos', 'user' => 'Accesos',
+            ];
+            ?>
+            <?php if ($navUser): ?>
             <nav class="nav">
-                <a href="/index.php?controller=member&action=index" class="nav-link">Miembros</a>
-                <a href="/index.php?controller=class&action=index" class="nav-link">Clases</a>
-                <a href="/index.php?controller=payment&action=index" class="nav-link">Pagos</a>
-                <a href="/index.php?controller=routine&action=index" class="nav-link">Rutinas</a>
-                <a href="/index.php?controller=exercise&action=index" class="nav-link">Ejercicios</a>
-                <a href="/index.php?controller=workout&action=index" class="nav-link">Entrenamientos</a>
+                <?php foreach ($navLinks as $navController => $navLabel): ?>
+                    <?php if (Permissions::can($navUser['role'], $navController)): ?>
+                        <a href="/index.php?controller=<?php echo htmlspecialchars($navController); ?>&action=index" class="nav-link"><?php echo htmlspecialchars($navLabel); ?></a>
+                    <?php endif; ?>
+                <?php endforeach; ?>
             </nav>
+            <div class="user-box">
+                <span><?php echo htmlspecialchars($navUser['full_name'] . ' · ' . Permissions::ROLES[$navUser['role']]); ?></span>
+                <a href="/index.php?controller=auth&action=password" class="nav-link">Contraseña</a>
+                <form method="POST" action="/index.php?controller=auth&action=logout" style="display:inline">
+                    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
+                    <button type="submit" class="btn btn-sm btn-secondary">Salir</button>
+                </form>
+            </div>
+            <?php endif; ?>
         </div>
     </header>
     

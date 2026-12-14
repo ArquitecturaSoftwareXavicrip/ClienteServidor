@@ -68,24 +68,31 @@ class Payment {
     }
     
     /**
-     * Crea un nuevo pago en el SERVIDOR de base de datos
-     * 
-     * @param array $data Datos del pago
+     * Crea un nuevo pago en el SERVIDOR de base de datos.
+     * El monto se toma del precio oficial del tipo de membresía (el CLIENTE no lo decide).
+     *
+     * @param array $data member_id, membership_type_id, payment_date, payment_method, notes
      * @return int ID del pago creado
      */
     public function create($data) {
-        $sql = "INSERT INTO payments (member_id, membership_type_id, amount, payment_date, payment_method, notes) 
-                VALUES (:member_id, :membership_type_id, :amount, :payment_date, :payment_method, :notes)";
+        $sql = "INSERT INTO payments (member_id, membership_type_id, amount, payment_date, payment_method, notes)
+                SELECT m.id, t.id, t.price, :payment_date, :payment_method, :notes
+                FROM members m, membership_types t
+                WHERE m.id = :member_id AND t.id = :membership_type_id
+                RETURNING id";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
             'member_id' => $data['member_id'],
             'membership_type_id' => $data['membership_type_id'],
-            'amount' => $data['amount'],
             'payment_date' => $data['payment_date'],
-            'payment_method' => $data['payment_method'] ?? 'cash',
+            'payment_method' => $data['payment_method'],
             'notes' => $data['notes'] ?? null
         ]);
-        return $this->db->lastInsertId();
+        $id = $stmt->fetchColumn();
+        if ($id === false) {
+            throw new DomainException('El miembro o el tipo de membresía no existen');
+        }
+        return (int) $id;
     }
     
     /**

@@ -7,11 +7,17 @@
  */
 
 require_once __DIR__ . '/../models/Instructor.php';
+require_once __DIR__ . '/SecureController.php';
 
-class InstructorController {
+/*
+ * Ejemplo de la guía del estudiante (no está en el router). Sigue el mismo contrato que el resto:
+ * cambios solo por POST con token CSRF (CS-002).
+ */
+class InstructorController extends SecureController {
     private $instructorModel;
     
     public function __construct() {
+        parent::__construct();
         $this->instructorModel = new Instructor();
     }
     
@@ -38,6 +44,7 @@ class InstructorController {
      * Maneja la petición POST del CLIENTE para crear un nuevo instructor
      */
     public function store() {
+        $this->requireValidPost();
         // SERVIDOR: Valida datos recibidos del CLIENTE
         $errors = $this->validate($_POST);
         
@@ -81,6 +88,7 @@ class InstructorController {
      * Maneja la petición POST del CLIENTE para actualizar un instructor
      */
     public function update() {
+        $this->requireValidPost();
         $id = $_POST['id'] ?? null;
         
         if (!$id) {
@@ -106,10 +114,11 @@ class InstructorController {
     }
     
     /**
-     * Maneja la petición GET del CLIENTE para eliminar un instructor
+     * Maneja la petición POST (con token CSRF) del CLIENTE para eliminar un instructor
      */
     public function delete() {
-        $id = $_GET['id'] ?? null;
+        $this->requireValidPost();
+        $id = self::toInt($_POST['id'] ?? null, 1, self::MAX_ID);
         
         if ($id) {
             // SERVIDOR: Elimina de la base de datos

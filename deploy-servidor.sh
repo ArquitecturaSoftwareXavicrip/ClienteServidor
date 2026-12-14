@@ -63,21 +63,9 @@ if [ -d "database" ]; then
     echo -e "${GREEN}✅ Database copiado${NC}"
 fi
 
-# Crear archivo .htaccess con CORS
-echo -e "${YELLOW}[3/6] Configurando CORS...${NC}"
+# Crear archivo .htaccess (sin CORS: el CLIENTE es un proxy inverso y comparte el origen, CS-001/CS-002)
+echo -e "${YELLOW}[3/6] Configurando reglas de Apache...${NC}"
 cat > /tmp/.htaccess << EOF
-# CORS Headers para permitir peticiones desde el CLIENTE
-<IfModule mod_headers.c>
-    Header set Access-Control-Allow-Origin "http://$CLIENTE_IP"
-    Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
-    Header set Access-Control-Allow-Headers "Content-Type, Authorization"
-    
-    # Manejar preflight requests
-    RewriteEngine On
-    RewriteCond %{REQUEST_METHOD} OPTIONS
-    RewriteRule ^(.*)$ $1 [R=200,L]
-</IfModule>
-
 # Rewrite rules
 RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -92,7 +80,7 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 EOF
 
 sudo cp /tmp/.htaccess "$SERVIDOR_DIR/public/.htaccess"
-echo -e "${GREEN}✅ CORS configurado${NC}"
+echo -e "${GREEN}✅ Reglas configuradas${NC}"
 
 # Configurar permisos
 echo -e "${YELLOW}[4/6] Configurando permisos...${NC}"
@@ -220,20 +208,7 @@ server {
     root $SERVIDOR_DIR/public;
     index index.php;
     
-    # CORS: Permitir peticiones desde el CLIENTE
-    add_header 'Access-Control-Allow-Origin' 'http://$CLIENTE_IP' always;
-    add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS' always;
-    add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
-    
-    # Manejar preflight requests
-    if (\$request_method = 'OPTIONS') {
-        add_header 'Access-Control-Allow-Origin' 'http://$CLIENTE_IP';
-        add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS';
-        add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization';
-        add_header 'Content-Length' 0;
-        add_header 'Content-Type' 'text/plain';
-        return 204;
-    }
+    # Sin CORS: el nodo CLIENTE reenvía las peticiones (proxy inverso), mismo origen
     
     # PHP-FPM
     location ~ \.php\$ {
@@ -329,6 +304,6 @@ echo -e ""
 echo -e "3. Verificar que el servidor responde:"
 echo -e "   curl http://localhost/index.php?controller=member&action=index"
 echo -e ""
-echo -e "4. Configurar CORS para permitir peticiones desde: $CLIENTE_IP"
+echo -e "4. En el firewall, permitir el puerto 80 de este equipo SOLO desde el nodo CLIENTE: $CLIENTE_IP"
 echo ""
 

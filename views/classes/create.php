@@ -11,10 +11,11 @@ require_once __DIR__ . '/../layouts/header.php';
 <h2>Nueva Clase</h2>
 
 <form method="POST" action="/index.php?controller=class&action=store" class="form">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <div class="form-group">
         <label for="name">Nombre de la Clase *</label>
         <input type="text" id="name" name="name" required 
-               value="<?php echo htmlspecialchars($_POST['name'] ?? ''); ?>"
+               value="<?php echo htmlspecialchars($old['name'] ?? ''); ?>"
                class="<?php echo isset($errors['name']) ? 'error' : ''; ?>">
         <?php if (isset($errors['name'])): ?>
             <span class="error-message"><?php echo htmlspecialchars($errors['name']); ?></span>
@@ -24,7 +25,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="form-group">
         <label for="instructor">Instructor *</label>
         <input type="text" id="instructor" name="instructor" required 
-               value="<?php echo htmlspecialchars($_POST['instructor'] ?? ''); ?>"
+               value="<?php echo htmlspecialchars($old['instructor'] ?? ''); ?>"
                class="<?php echo isset($errors['instructor']) ? 'error' : ''; ?>">
         <?php if (isset($errors['instructor'])): ?>
             <span class="error-message"><?php echo htmlspecialchars($errors['instructor']); ?></span>
@@ -34,7 +35,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="form-group">
         <label for="schedule_time">Horario *</label>
         <input type="time" id="schedule_time" name="schedule_time" required 
-               value="<?php echo htmlspecialchars($_POST['schedule_time'] ?? ''); ?>"
+               value="<?php echo htmlspecialchars($old['schedule_time'] ?? ''); ?>"
                class="<?php echo isset($errors['schedule_time']) ? 'error' : ''; ?>">
         <?php if (isset($errors['schedule_time'])): ?>
             <span class="error-message"><?php echo htmlspecialchars($errors['schedule_time']); ?></span>
@@ -45,7 +46,7 @@ require_once __DIR__ . '/../layouts/header.php';
         <label for="schedule_days">Días de la Semana *</label>
         <input type="text" id="schedule_days" name="schedule_days" required 
                placeholder="Ej: Lunes, Miércoles, Viernes"
-               value="<?php echo htmlspecialchars($_POST['schedule_days'] ?? ''); ?>"
+               value="<?php echo htmlspecialchars($old['schedule_days'] ?? ''); ?>"
                class="<?php echo isset($errors['schedule_days']) ? 'error' : ''; ?>">
         <?php if (isset($errors['schedule_days'])): ?>
             <span class="error-message"><?php echo htmlspecialchars($errors['schedule_days']); ?></span>
@@ -55,7 +56,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="form-group">
         <label for="capacity">Capacidad *</label>
         <input type="number" id="capacity" name="capacity" required min="1" 
-               value="<?php echo htmlspecialchars($_POST['capacity'] ?? ''); ?>"
+               value="<?php echo htmlspecialchars($old['capacity'] ?? ''); ?>"
                class="<?php echo isset($errors['capacity']) ? 'error' : ''; ?>">
         <?php if (isset($errors['capacity'])): ?>
             <span class="error-message"><?php echo htmlspecialchars($errors['capacity']); ?></span>
@@ -64,7 +65,7 @@ require_once __DIR__ . '/../layouts/header.php';
     
     <div class="form-group">
         <label for="description">Descripción</label>
-        <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($_POST['description'] ?? ''); ?></textarea>
+        <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($old['description'] ?? ''); ?></textarea>
     </div>
     
     <div class="form-actions">

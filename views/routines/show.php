@@ -32,14 +32,14 @@ require_once __DIR__ . '/../layouts/header.php';
                     <div class="no-print plan-actions">
                         <?php if ($index > 0): ?>
                             <form method="POST" action="/index.php?controller=routine&action=moveExercise">
-                                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                                 <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                                 <input type="hidden" name="row_id" value="<?php echo htmlspecialchars($row['id']); ?>">
                                 <button type="submit" class="btn btn-sm btn-secondary">Subir</button>
                             </form>
                         <?php endif; ?>
                         <form method="POST" action="/index.php?controller=routine&action=removeExercise">
-                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                             <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                             <input type="hidden" name="row_id" value="<?php echo htmlspecialchars($row['id']); ?>">
                             <button type="submit" class="btn btn-sm btn-danger">Quitar</button>
@@ -63,7 +63,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="cards">
         <?php foreach ($results as $exercise): ?>
             <form method="POST" action="/index.php?controller=routine&action=addExercise" class="card">
-                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                 <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                 <input type="hidden" name="exercise_id" value="<?php echo htmlspecialchars($exercise['id']); ?>">
                 <?php if ($exercise['image_1']): ?>

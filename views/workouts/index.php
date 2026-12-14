@@ -30,7 +30,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <?php elseif ($member): ?>
     <h3><?php echo htmlspecialchars($assignment['routine_name'] . ' · ' . $date); ?></h3>
     <form method="POST" action="/index.php?controller=workout&action=store">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
         <input type="hidden" name="member_id" value="<?php echo htmlspecialchars($member['id']); ?>">
         <input type="hidden" name="date" value="<?php echo htmlspecialchars($date); ?>">
         <table class="table">
@@ -99,7 +99,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <td>
                         <form method="POST" action="/index.php?controller=workout&action=delete"
                               onsubmit="return confirm('¿Eliminar este entrenamiento?')">
-                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                             <input type="hidden" name="member_id" value="<?php echo htmlspecialchars($member['id']); ?>">
                             <input type="hidden" name="id" value="<?php echo htmlspecialchars($workoutId); ?>">
                             <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>

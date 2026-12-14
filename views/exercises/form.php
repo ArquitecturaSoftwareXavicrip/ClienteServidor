@@ -9,7 +9,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <h2>Nuevo ejercicio</h2>
 
 <form method="POST" action="/index.php?controller=exercise&action=store" class="form">
-    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <div class="form-group">
         <label for="name">Nombre *</label>
         <input type="text" id="name" name="name" required maxlength="100" value="<?php echo htmlspecialchars($old['name'] ?? ''); ?>">

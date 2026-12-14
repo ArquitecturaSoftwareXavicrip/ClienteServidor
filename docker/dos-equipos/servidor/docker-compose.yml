@@ -1,0 +1,64 @@
+# NODO SERVIDOR (equipo del compañero)
+# Apache + PHP (lógica, reglas, HTML) y PostgreSQL (datos).
+# Solo se publican los puertos de la aplicación (8000 y 8001, una réplica cada uno). La base de datos queda en una red
+# interna: ni el CLIENTE ni nadie de la red puede conectarse a PostgreSQL.
+#
+# Uso (desde esta carpeta):   docker compose up -d --build
+name: gimnasio-servidor
+
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: gimnasio_db
+      POSTGRES_USER: gimnasio
+      POSTGRES_PASSWORD: ${DB_PASS:?Copie .env.ejemplo a .env y defina DB_PASS}
+    volumes:
+      - datos-pg:/var/lib/postgresql/data
+      - ../../../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../../../database/exercises_seed.sql:/docker-entrypoint-initdb.d/02-exercises.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gimnasio -d gimnasio_db"]
+      interval: 3s
+      retries: 30
+    networks: [datos]
+    restart: unless-stopped
+
+  # CS-004 / ADR-11: el SERVIDOR es sin estado (token firmado, sin sesiones en archivos),
+  # así que corre en DOS réplicas iguales. El nodo CLIENTE reparte las peticiones entre ambas
+  # y, si una cae, sigue usando la otra.
+  servidor: &servidor
+    build:
+      context: ../../..
+      dockerfile: docker/Dockerfile
+    image: gimnasio-servidor-app
+    environment:
+      DB_HOST: db
+      DB_USER: gimnasio
+      DB_NAME: gimnasio_db
+      DB_PASS: ${DB_PASS}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PUERTO_SERVIDOR:-8000}:80"   # réplica 1: aquí llegan peticiones del nodo CLIENTE
+    networks: [datos, app]
+    restart: unless-stopped
+
+  servidor-replica:
+    <<: *servidor
+    depends_on:
+      db:
+        condition: service_healthy
+      servidor:
+        condition: service_started
+    ports:
+      - "${PUERTO_SERVIDOR_2:-8001}:80" # réplica 2
+
+networks:
+  datos:
+    internal: true
+  app: {}
+
+volumes:
+  datos-pg: {}

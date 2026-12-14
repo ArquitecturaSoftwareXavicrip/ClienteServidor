@@ -136,3 +136,168 @@ CREATE TABLE IF NOT EXISTS workout_sets (
     reps INTEGER NOT NULL CHECK (reps BETWEEN 1 AND 200),
     weight NUMERIC(5, 2) NOT NULL CHECK (weight BETWEEN 0 AND 500)
 );
+
+
+-- =====================================================================
+-- Módulos nuevos: Servicios, Casilleros, Alimentación, Accesos y Productos.
+-- Las reglas importantes viven en la base (SERVIDOR), no solo en PHP.
+-- =====================================================================
+
+-- Módulo Servicios: catálogo de servicios adicionales y su contratación por miembros
+CREATE TABLE IF NOT EXISTS services (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT,
+    price DECIMAL(10, 2) NOT NULL CHECK (price >= 0),
+    duration_minutes INTEGER CHECK (duration_minutes BETWEEN 1 AND 600),
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Un miembro no puede tener el mismo servicio contratado dos veces en fechas cruzadas
+CREATE TABLE IF NOT EXISTS member_services (
+    id SERIAL PRIMARY KEY,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    price DECIMAL(10, 2) NOT NULL CHECK (price >= 0),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CHECK (end_date >= start_date),
+    CONSTRAINT member_services_no_overlap
+        EXCLUDE USING gist (member_id WITH =, service_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
+);
+
+INSERT INTO services (name, description, price, duration_minutes) VALUES
+    ('Entrenador personal', 'Sesión individual con un entrenador', 15.00, 60),
+    ('Nutricionista', 'Consulta y control de peso', 20.00, 45),
+    ('Fisioterapia', 'Sesión de recuperación muscular', 25.00, 50),
+    ('Sauna', 'Acceso al área de sauna', 5.00, 30)
+ON CONFLICT (name) DO NOTHING;
+
+-- Módulo Casilleros: casilleros y su alquiler. Un casillero tiene a lo sumo un alquiler
+-- activo y un miembro a lo sumo un casillero activo (índices únicos parciales).
+CREATE TABLE IF NOT EXISTS lockers (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(10) NOT NULL UNIQUE,
+    zone VARCHAR(20) NOT NULL CHECK (zone IN ('hombres', 'mujeres', 'general')),
+    size VARCHAR(20) NOT NULL CHECK (size IN ('pequeño', 'mediano', 'grande')),
+    monthly_price DECIMAL(10, 2) NOT NULL CHECK (monthly_price >= 0),
+    under_maintenance BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS locker_rentals (
+    id SERIAL PRIMARY KEY,
+    locker_id INTEGER NOT NULL REFERENCES lockers(id) ON DELETE RESTRICT,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    released_at DATE,
+    CHECK (end_date >= start_date),
+    CHECK (released_at IS NULL OR released_at >= start_date)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS locker_rentals_one_active_locker ON locker_rentals (locker_id) WHERE released_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS locker_rentals_one_active_member ON locker_rentals (member_id) WHERE released_at IS NULL;
+
+INSERT INTO lockers (code, zone, size, monthly_price) VALUES
+    ('H-01', 'hombres', 'pequeño', 5.00), ('H-02', 'hombres', 'grande', 8.00),
+    ('M-01', 'mujeres', 'pequeño', 5.00), ('M-02', 'mujeres', 'grande', 8.00),
+    ('G-01', 'general', 'mediano', 6.00)
+ON CONFLICT (code) DO NOTHING;
+
+-- Módulo Alimentación: dietas con su plan semanal (day: 1 = lunes ... 7 = domingo,
+-- una comida de cada tipo por día) y su asignación a miembros sin fechas cruzadas
+CREATE TABLE IF NOT EXISTS diets (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    goal VARCHAR(150) NOT NULL,
+    daily_calories INTEGER NOT NULL CHECK (daily_calories BETWEEN 800 AND 6000),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS diet_meals (
+    id SERIAL PRIMARY KEY,
+    diet_id INTEGER NOT NULL REFERENCES diets(id) ON DELETE CASCADE,
+    day SMALLINT NOT NULL CHECK (day BETWEEN 1 AND 7),
+    meal VARCHAR(20) NOT NULL CHECK (meal IN ('desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena')),
+    description VARCHAR(300) NOT NULL,
+    calories INTEGER CHECK (calories BETWEEN 0 AND 3000),
+    UNIQUE (diet_id, day, meal)
+);
+
+CREATE TABLE IF NOT EXISTS diet_assignments (
+    id SERIAL PRIMARY KEY,
+    diet_id INTEGER NOT NULL REFERENCES diets(id) ON DELETE RESTRICT,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    CHECK (end_date >= start_date),
+    CONSTRAINT diet_assignments_no_overlap
+        EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
+);
+
+-- Módulo Accesos: usuarios del sistema, su rol y la bitácora de inicios de sesión.
+-- Roles: admin (todo), recepcion (miembros, clases, pagos, servicios, casilleros, productos),
+-- entrenador (rutinas, ejercicios, entrenamientos, alimentación). Los permisos se validan en el SERVIDOR.
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    full_name VARCHAR(100) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'recepcion', 'entrenador')),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+    token_version INTEGER NOT NULL DEFAULT 1, -- al subirlo se invalidan los tokens ya emitidos
+    last_login_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users (lower(username));
+
+-- Cada intento de inicio de sesión (correcto, fallido o bloqueado)
+CREATE TABLE IF NOT EXISTS access_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    username VARCHAR(50) NOT NULL,
+    success BOOLEAN NOT NULL,
+    reason VARCHAR(100),
+    ip VARCHAR(45),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS access_logs_username_time ON access_logs (lower(username), created_at);
+
+-- Administrador inicial: usuario "admin", contraseña "Admin2026!".
+-- El sistema obliga a cambiarla en el primer inicio de sesión.
+INSERT INTO users (username, full_name, password_hash, role, must_change_password)
+SELECT 'admin', 'Administrador', '$2y$10$LAkt8SA9r02EAVU3CKUqO.jsE.Lt.oNHckMNGfJlSMRJm4u8vBn1G', 'admin', TRUE
+WHERE NOT EXISTS (SELECT 1 FROM users);
+
+-- Módulo Productos: inventario y ventas. El stock nunca queda negativo.
+CREATE TABLE IF NOT EXISTS products (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    category VARCHAR(20) NOT NULL CHECK (category IN ('suplementos', 'bebidas', 'snacks', 'accesorios', 'ropa')),
+    price DECIMAL(10, 2) NOT NULL CHECK (price >= 0),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    min_stock INTEGER NOT NULL DEFAULT 5 CHECK (min_stock >= 0),
+    description TEXT,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS product_sales (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 1000),
+    unit_price DECIMAL(10, 2) NOT NULL CHECK (unit_price >= 0),
+    sold_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO products (name, category, price, stock, min_stock, description) VALUES
+    ('Proteína whey 2 lb', 'suplementos', 35.00, 10, 3, 'Proteína de suero sabor vainilla'),
+    ('Agua 600 ml', 'bebidas', 0.75, 48, 12, NULL),
+    ('Bebida isotónica', 'bebidas', 1.50, 24, 6, NULL),
+    ('Barra de proteína', 'snacks', 2.50, 30, 10, NULL),
+    ('Guantes de entrenamiento', 'accesorios', 12.00, 4, 5, 'Talla M')
+ON CONFLICT (name) DO NOTHING;

@@ -1,0 +1,21 @@
+# NODO CLIENTE (equipo de Carlos)
+# Nginx: entrega los archivos estáticos (CSS/JS) y reenvía cada petición al nodo SERVIDOR
+# (repartiendo entre sus dos réplicas, CS-004) con un X-Request-ID por petición (ADR-09)
+# que está en OTRA máquina de la red. Este nodo no tiene PHP ni base de datos.
+#
+# Uso (desde esta carpeta):   docker compose up -d
+name: gimnasio-cliente
+
+services:
+  cliente:
+    image: nginx:1.27-alpine
+    environment:
+      SERVIDOR_IP: ${SERVIDOR_IP:?Copie .env.ejemplo a .env y ponga la IP del equipo SERVIDOR}
+      PUERTO_SERVIDOR: ${PUERTO_SERVIDOR:-8000}
+      PUERTO_SERVIDOR_2: ${PUERTO_SERVIDOR_2:-8001}
+    volumes:
+      - ./templates:/etc/nginx/templates:ro          # nginx reemplaza ${SERVIDOR_IP} al arrancar
+      - ../../../public/assets:/usr/share/nginx/html/assets:ro
+    ports:
+      - "${PUERTO_CLIENTE:-8080}:80"                 # el navegador abre http://localhost:8080
+    restart: unless-stopped

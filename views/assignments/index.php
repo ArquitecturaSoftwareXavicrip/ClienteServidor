@@ -15,7 +15,7 @@ $selected = is_array($old['member_ids'] ?? null) ? $old['member_ids'] : [];
 <?php endforeach; ?>
 
 <form method="POST" action="/index.php?controller=assignment&action=store" class="form">
-    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <input type="hidden" name="routine_id" value="<?php echo htmlspecialchars($routine['id']); ?>">
     <div class="form-group">
         <label for="member_ids">Miembros activos * (Ctrl o Cmd para elegir varios)</label>
@@ -57,7 +57,7 @@ $selected = is_array($old['member_ids'] ?? null) ? $old['member_ids'] : [];
                 <td>
                     <form method="POST" action="/index.php?controller=assignment&action=delete"
                           onsubmit="return confirm('¿Quitar la asignación y sus entrenamientos registrados?')">
-                        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                         <input type="hidden" name="routine_id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                         <input type="hidden" name="id" value="<?php echo htmlspecialchars($assignment['id']); ?>">
                         <button type="submit" class="btn btn-sm btn-danger">Quitar</button>

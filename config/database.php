@@ -24,7 +24,8 @@ class Database {
             $host = getenv('DB_HOST') ?: 'localhost';
             $port = getenv('DB_PORT') ?: '5432';
             $name = getenv('DB_NAME') ?: 'gimnasio_db';
-            $user = getenv('DB_USER') ?: 'xavicrip';
+            // Sin usuario fijo en el código (T4): se toma del entorno o del usuario del sistema
+            $user = getenv('DB_USER') ?: (getenv('USER') ?: 'postgres');
             $secret = getenv('DB_PASS') ?: '';
 
             $dsn = "pgsql:host=" . $host . ";port=" . $port . ";dbname=" . $name;
@@ -34,7 +35,9 @@ class Database {
                 PDO::ATTR_EMULATE_PREPARES => false
             ]);
         } catch (PDOException $e) {
-            die("Error de conexión al servidor de base de datos: " . $e->getMessage());
+            // El detalle (host, usuario) queda solo en el log del SERVIDOR; el CLIENTE ve un mensaje genérico
+            require_once __DIR__ . '/AppLog.php';
+            AppLog::fail(503, 'El servidor de base de datos no está disponible', 'Conexión a PostgreSQL fallida: ' . $e->getMessage());
         }
     }
     

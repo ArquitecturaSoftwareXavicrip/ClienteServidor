@@ -1,0 +1,48 @@
+# NODO CLIENTE: entrega los estáticos y reenvía las peticiones al SERVIDOR remoto.
+
+# ADR-09: cada línea del log lleva el ID de la petición y la réplica del SERVIDOR que respondió
+log_format gimnasio '$remote_addr [$time_local] "$request" $status req=$request_id '
+                    'servidor=$upstream_addr t=$upstream_response_time';
+
+# CS-004 / ADR-11: el SERVIDOR corre en dos réplicas sin estado; Nginx reparte entre ambas
+# y deja de usar una réplica que falla (2 fallos -> 10 s fuera)
+upstream servidores {
+    server ${SERVIDOR_IP}:${PUERTO_SERVIDOR} max_fails=2 fail_timeout=10s;
+    server ${SERVIDOR_IP}:${PUERTO_SERVIDOR_2} max_fails=2 fail_timeout=10s;
+}
+
+server {
+    listen 80;
+    access_log /var/log/nginx/access.log gimnasio;
+
+    # Interfaz: CSS/JS servidos por el propio cliente
+    location /assets/ {
+        root /usr/share/nginx/html;
+        add_header X-Request-ID $request_id always;
+    }
+
+    # Página de salud del cliente (no toca al servidor)
+    location = /cliente-ok {
+        default_type text/plain;
+        return 200 "NODO CLIENTE activo. Reenviando a ${SERVIDOR_IP}:${PUERTO_SERVIDOR} y :${PUERTO_SERVIDOR_2}\n";
+    }
+
+    # Todo lo demás va al nodo SERVIDOR por HTTP
+    location / {
+        proxy_pass http://servidores;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Request-ID $request_id;    # ADR-09: el mismo ID llega al SERVIDOR
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Nodo-Cliente "gimnasio-cliente";
+        proxy_connect_timeout 5s;
+        proxy_next_upstream error timeout http_502 http_503;  # si una réplica cae, usa la otra
+    }
+
+    # Mensaje claro si el SERVIDOR no responde
+    error_page 502 504 = @servidor_caido;
+    location @servidor_caido {
+        default_type text/plain;
+        return 502 "El NODO CLIENTE no pudo contactar al SERVIDOR en ${SERVIDOR_IP}:${PUERTO_SERVIDOR}/${PUERTO_SERVIDOR_2}. Revise la IP, que el servidor este encendido y el firewall.\n";
+    }
+}

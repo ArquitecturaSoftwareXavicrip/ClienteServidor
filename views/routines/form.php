@@ -13,7 +13,7 @@ $old = array_filter($old, 'is_scalar');
 
 <form method="POST" class="form"
       action="/index.php?controller=routine&action=<?php echo htmlspecialchars($routine ? 'update' : 'store'); ?>">
-    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
     <?php if ($routine): ?>
         <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
     <?php endif; ?>

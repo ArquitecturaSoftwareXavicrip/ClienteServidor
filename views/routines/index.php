@@ -42,7 +42,7 @@ require_once __DIR__ . '/../layouts/header.php';
                         <a href="/index.php?controller=routine&action=edit&id=<?php echo htmlspecialchars($routine['id']); ?>" class="btn btn-sm btn-secondary">Editar</a>
                         <form method="POST" action="/index.php?controller=routine&action=delete" style="display:inline"
                               onsubmit="return confirm('¿Está seguro de eliminar esta rutina?')">
-                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($_SESSION['csrf']); ?>">
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(SecureController::csrf()); ?>">
                             <input type="hidden" name="id" value="<?php echo htmlspecialchars($routine['id']); ?>">
                             <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
                         </form>

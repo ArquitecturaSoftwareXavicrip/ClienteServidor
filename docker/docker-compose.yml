@@ -1,5 +1,7 @@
-# Dos nodos en una red propia: SERVIDOR (172.30.0.10) y CLIENTE (172.30.0.20).
+# Dos nodos en una red propia: SERVIDOR y CLIENTE (172.30.0.20).
 # La base de datos vive en una red interna a la que el CLIENTE no tiene acceso.
+# CS-004: el SERVIDOR no tiene IP fija ni estado; se puede replicar:
+#   docker compose -f docker/docker-compose.yml up -d --build --scale servidor=2
 services:
   db:
     image: postgres:14
@@ -28,10 +30,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/health.php') === false ? 1 : 0);"]
+      interval: 10s
+      retries: 3
     networks:
       datos:
       gimnasio:
-        ipv4_address: 172.30.0.10
 
   cliente:
     image: nginx:1.27-alpine
@@ -40,7 +45,9 @@ services:
       - ../public/assets:/usr/share/nginx/html/assets:ro
     ports:
       - "8080:80" # la app se abre desde un navegador pasando siempre por el nodo CLIENTE
-    depends_on: [servidor]
+    depends_on:
+      servidor:
+        condition: service_healthy
     networks:
       gimnasio:
         ipv4_address: 172.30.0.20
