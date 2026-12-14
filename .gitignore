@@ -1,18 +1,19 @@
-# Archivos de configuración con datos sensibles
-#config/database.php
+# Archivos de entorno y secretos (NUNCA versionar)
+.env
+.env.local
+.env.*.local
+config/.env
 
 # Composer
 /vendor/
-composer.lock
 
 # PHPUnit
-phpunit.xml
 .phpunit.result.cache
 
 # PHPStan
 .phpstan/
 
-# Build artifacts
+# Build artifacts y reportes generados
 deploy/
 deploy.tar.gz
 build-report.md
@@ -32,8 +33,8 @@ Thumbs.db
 
 # Logs
 *.log
+logs/
 
 # Archivos temporales
 *.tmp
 *.temp
-

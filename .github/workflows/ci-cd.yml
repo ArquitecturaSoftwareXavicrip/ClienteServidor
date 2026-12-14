@@ -2,116 +2,123 @@ name: CI/CD Pipeline - DevSecOps
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'feature/**' ]
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  # Job 1: Análisis de Código y Linting
   code-quality:
-    name: Code Quality & Linting
+    name: Code Quality & Static Analysis
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
+
+      - name: Configurar PHP 8.1
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo, pdo_pgsql
+          extensions: pdo, pdo_pgsql, mbstring
           coverage: none
-      
-      - name: Verificar sintaxis PHP
-        run: |
-          echo "🔍 Verificando sintaxis PHP..."
-          find . -name "*.php" -not -path "./vendor/*" -exec php -l {} \;
-      
-      - name: Instalar PHP_CodeSniffer
-        run: |
-          composer require --dev squizlabs/php_codesniffer
-      
-      - name: Ejecutar PHP_CodeSniffer
-        run: |
-          ./vendor/bin/phpcs --standard=PSR12 --extensions=php \
-            --ignore=*/vendor/*,*/node_modules/* \
-            config/ models/ controllers/ public/index.php || true
-        continue-on-error: true
-      
-      - name: Instalar PHPStan
-        run: |
-          composer require --dev phpstan/phpstan
-      
-      - name: Ejecutar PHPStan (análisis estático)
-        run: |
-          ./vendor/bin/phpstan analyse --level=5 \
-            --memory-limit=1G \
-            config/ models/ controllers/ || true
-        continue-on-error: true
 
-  # Job 2: Análisis de Seguridad
+      - name: Verificar sintaxis PHP (bloqueante)
+        run: |
+          set -euo pipefail
+          ERRORS=0
+          while IFS= read -r -d '' file; do
+            if ! php -l "$file" >/dev/null; then
+              echo "Error de sintaxis en: $file"
+              ERRORS=$((ERRORS + 1))
+            fi
+          done < <(find . -name "*.php" -not -path "./vendor/*" -print0)
+          if [ "$ERRORS" -ne 0 ]; then
+            echo "Se encontraron $ERRORS errores de sintaxis PHP."
+            exit 1
+          fi
+          echo "Sintaxis PHP verificada sin errores."
+
+      - name: Instalar dependencias de desarrollo Composer
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Ejecutar PHP_CodeSniffer PSR-12 (bloqueante)
+        run: ./vendor/bin/phpcs
+
+      - name: Ejecutar PHPStan nivel 5 (bloqueante)
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G
+
   security-scan:
-    name: Security Analysis
+    name: Security Analysis (SAST & Dependencies)
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
+
+      - name: Configurar PHP 8.1
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo, pdo_pgsql
-      
-      - name: Instalar dependencias Composer
-        run: |
-          if [ -f composer.json ]; then
-            composer install --no-interaction --prefer-dist
-          fi
-      
-      - name: Análisis de seguridad con Composer
-        run: |
-          if [ -f composer.json ]; then
-            composer audit || true
-          fi
-        continue-on-error: true
-      
-      - name: Buscar vulnerabilidades conocidas
-        run: |
-          echo "🔒 Buscando patrones de seguridad comunes..."
-          # Buscar uso de funciones peligrosas
-          if grep -r "eval\|exec\|system\|shell_exec\|passthru" --include="*.php" .; then
-            echo "⚠️ Se encontraron funciones potencialmente peligrosas"
-            exit 1
-          fi
-        continue-on-error: true
-      
-      - name: Verificar uso de prepared statements
-        run: |
-          echo "🔒 Verificando uso de prepared statements..."
-          if grep -r "->query(" --include="*.php" models/ controllers/ | grep -v "prepare"; then
-            echo "⚠️ Se encontraron consultas sin prepared statements"
-            exit 1
-          fi
-        continue-on-error: true
-      
-      - name: Verificar sanitización de salidas
-        run: |
-          echo "🔒 Verificando sanitización de salidas..."
-          if grep -r "echo.*\$" --include="*.php" views/ | grep -v "htmlspecialchars"; then
-            echo "⚠️ Se encontraron salidas sin sanitizar"
-            exit 1
-          fi
-        continue-on-error: true
+          extensions: pdo, pdo_pgsql, mbstring
 
-  # Job 3: Pruebas de Base de Datos
+      - name: Instalar dependencias Composer
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Auditoría de dependencias con Composer (bloqueante)
+        run: composer audit
+
+      - name: Detectar funciones PHP peligrosas (bloqueante)
+        run: |
+          set -euo pipefail
+          if grep -rnE -- '\b(eval|exec|system|shell_exec|passthru|proc_open|popen)\s*\(' \
+            config/ models/ controllers/ public/ views/; then
+            echo "ERROR: Se detectaron funciones de ejecución peligrosas."
+            exit 1
+          fi
+          echo "Sin funciones peligrosas detectadas."
+
+      - name: Verificar consultas SQL parametrizadas (bloqueante)
+        run: |
+          set -euo pipefail
+          if grep -rnE -- '->query\s*\(.*\$|->prepare\s*\(.*\.\s*\$|->prepare\s*\("[^"]*\$' \
+            models/ controllers/; then
+            echo "ERROR: Posible concatenación o interpolación insegura en SQL."
+            exit 1
+          fi
+          echo "Consultas SQL parametrizadas verificadas."
+
+      - name: Verificar ausencia de salidas sin escapar de superglobales (bloqueante)
+        run: |
+          set -euo pipefail
+          if grep -rnE -- 'echo\s+.*\$_(GET|POST|REQUEST|SERVER|COOKIE)' views/ public/ \
+            | grep -vE 'Security::e\(|htmlspecialchars\('; then
+            echo "ERROR: Salida directa de superglobal sin escapar."
+            exit 1
+          fi
+          if grep -rnE -- 'die\s*\(.*\$' public/ config/ controllers/; then
+            echo "ERROR: Uso de die() con salida dinámica."
+            exit 1
+          fi
+          echo "Reglas de sanitización de salidas verificadas."
+
+      - name: Verificar ausencia de credenciales hardcodeadas en config/ (bloqueante)
+        run: |
+          set -euo pipefail
+          if grep -rniE -- '(db_pass|password|secret|api_key|token)\s*=\s*["'\''][^"'\'']+["'\'']' config/ \
+            | grep -vE 'Env::get|getBool|SESSION_NAME|GYMSESSID|csrf_token|^\s*(//|\*|#)'; then
+            echo "ERROR: Posible credencial hardcodeada detectada en config/."
+            exit 1
+          fi
+          echo "Sin credenciales hardcodeadas en config/."
+
   database-tests:
-    name: Database Schema Validation
+    name: Database Schema & Idempotency Validation
     runs-on: ubuntu-latest
-    
+
     services:
       postgres:
         image: postgres:14
@@ -126,168 +133,179 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-    
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
+
       - name: Esperar PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U postgres; do
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do
             echo "Esperando PostgreSQL..."
             sleep 2
           done
-      
-      - name: Crear base de datos de prueba
-        run: |
-          # Eliminar base de datos si existe (para empezar limpio en cada ejecución)
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "DROP DATABASE IF EXISTS test_gimnasio_db;" || true
-          # Crear la base de datos
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE test_gimnasio_db;"
-      
-      - name: Ejecutar script SQL
-        run: |
-          # Ejecutar script SQL
-          # El script usa CREATE TABLE IF NOT EXISTS, así que es seguro ejecutarlo múltiples veces
-          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -f database/schema.sql
+
+      - name: Ejecutar schema.sql dos veces con ON_ERROR_STOP=1 (idempotencia)
         env:
-          PGHOST: localhost
+          PGHOST: 127.0.0.1
           PGPORT: 5432
           PGUSER: postgres
           PGPASSWORD: postgres
-      
-      - name: Verificar tablas creadas
         run: |
-          TABLES=$(PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" | tr -d ' ')
-          if [ "$TABLES" -lt 4 ]; then
-            echo "❌ Error: Se esperaban al menos 4 tablas, se encontraron $TABLES"
+          set -euo pipefail
+          psql -d test_gimnasio_db -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -d test_gimnasio_db -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -d test_gimnasio_db -v ON_ERROR_STOP=1 -f database/migrations/2026_03_fase3_saneamiento.sql
+
+      - name: Validar tablas, columnas ADR-003/ADR-004 y ausencia de duplicados
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          TABLES=$(psql -d test_gimnasio_db -tA -c \
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
+          if [ "$TABLES" -lt 6 ]; then
+            echo "ERROR: Se esperaban al menos 6 tablas (users, members, instructors, classes, membership_types, payments), encontradas: $TABLES"
             exit 1
           fi
-          echo "✅ Se encontraron $TABLES tablas"
-      
-      - name: Verificar estructura de tablas
-        run: |
-          echo "Verificando estructura de tablas..."
-          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d members"
-          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d classes"
-          PGPASSWORD=postgres psql -h localhost -U postgres -d test_gimnasio_db -c "\d payments"
 
-  # Job 4: Pruebas Unitarias (si existen)
-  unit-tests:
-    name: Unit Tests
+          CLASSES_COUNT=$(psql -d test_gimnasio_db -tA -c "SELECT COUNT(*) FROM classes;")
+          if [ "$CLASSES_COUNT" -ne 3 ]; then
+            echo "ERROR: La semilla de classes no es idempotente (filas encontradas: $CLASSES_COUNT, esperadas: 3)."
+            exit 1
+          fi
+
+          COV_COLS=$(psql -d test_gimnasio_db -tA -c \
+            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'payments' AND column_name IN ('coverage_start_date', 'coverage_end_date');")
+          if [ "$COV_COLS" -ne 2 ]; then
+            echo "ERROR: Faltan columnas de cobertura en payments."
+            exit 1
+          fi
+
+          INST_COL=$(psql -d test_gimnasio_db -tA -c \
+            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'classes' AND column_name = 'instructor_id';")
+          if [ "$INST_COL" -ne 1 ]; then
+            echo "ERROR: Falta columna instructor_id en classes."
+            exit 1
+          fi
+
+          echo "Esquema PostgreSQL e idempotencia validados correctamente ($TABLES tablas)."
+
+  tests:
+    name: PHPUnit Unit & Integration Tests
     runs-on: ubuntu-latest
-    
+
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_gimnasio_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
+
+      - name: Configurar PHP 8.1
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo, pdo_pgsql
-          coverage: xdebug
-      
-      - name: Instalar dependencias
-        run: |
-          if [ -f composer.json ]; then
-            composer install --no-interaction --prefer-dist
-          fi
-      
-      - name: Ejecutar pruebas PHPUnit
-        run: |
-          if [ -f phpunit.xml ] || [ -f phpunit.xml.dist ]; then
-            ./vendor/bin/phpunit --coverage-text || true
-          else
-            echo "⚠️ No se encontró configuración de PHPUnit, saltando pruebas"
-          fi
-        continue-on-error: true
+          extensions: pdo, pdo_pgsql, mbstring
 
-  # Job 5: Análisis de Dependencias
-  dependency-check:
-    name: Dependency Check
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout código
-        uses: actions/checkout@v4
-      
-      - name: Verificar archivos de configuración
-        run: |
-          echo "📦 Verificando archivos de configuración..."
-          if [ -f composer.json ]; then
-            echo "✅ composer.json encontrado"
-            cat composer.json
-          else
-            echo "⚠️ No se encontró composer.json"
-          fi
-      
-      - name: Verificar versiones de PHP requeridas
-        run: |
-          if [ -f composer.json ]; then
-            echo "Verificando requisitos de PHP..."
-            php -v
-          fi
+      - name: Instalar dependencias Composer
+        run: composer install --no-interaction --prefer-dist
 
-  # Job 6: Build y Validación Final
+      - name: Preparar esquema de pruebas en PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 2; done
+          psql -d test_gimnasio_db -v ON_ERROR_STOP=1 -f database/schema.sql
+
+      - name: Ejecutar suite PHPUnit completa (bloqueante)
+        env:
+          DB_TEST_ENABLED: 'true'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_NAME: test_gimnasio_db
+          DB_USER: postgres
+          DB_PASS: postgres
+        run: ./vendor/bin/phpunit --testdox
+
   build:
-    name: Build & Final Validation
+    name: Build & Structure Validation
     runs-on: ubuntu-latest
-    needs: [code-quality, security-scan, database-tests]
-    
+    needs: [ code-quality, security-scan, database-tests, tests ]
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.1'
-          extensions: pdo, pdo_pgsql
-      
-      - name: Validar estructura del proyecto
+
+      - name: Validar estructura obligatoria del proyecto (bloqueante)
         run: |
-          echo "📁 Validando estructura del proyecto..."
-          [ -d "config" ] && echo "✅ Carpeta config existe" || echo "❌ Falta carpeta config"
-          [ -d "models" ] && echo "✅ Carpeta models existe" || echo "❌ Falta carpeta models"
-          [ -d "controllers" ] && echo "✅ Carpeta controllers existe" || echo "❌ Falta carpeta controllers"
-          [ -d "views" ] && echo "✅ Carpeta views existe" || echo "❌ Falta carpeta views"
-          [ -d "public" ] && echo "✅ Carpeta public existe" || echo "❌ Falta carpeta public"
-          [ -f "public/index.php" ] && echo "✅ index.php existe" || echo "❌ Falta index.php"
-      
+          set -euo pipefail
+          for dir in config models controllers views public database tests; do
+            if [ ! -d "$dir" ]; then
+              echo "ERROR: Falta directorio obligatorio: $dir"
+              exit 1
+            fi
+          done
+          for file in public/index.php database/schema.sql .env.example phpunit.xml phpstan.neon .phpcs.xml; do
+            if [ ! -f "$file" ]; then
+              echo "ERROR: Falta archivo obligatorio: $file"
+              exit 1
+            fi
+          done
+          echo "Estructura del proyecto validada."
+
       - name: Generar reporte de build
         run: |
-          echo "# Reporte de Build" > build-report.md
-          echo "Fecha: $(date)" >> build-report.md
-          echo "Commit: ${{ github.sha }}" >> build-report.md
-          echo "Branch: ${{ github.ref }}" >> build-report.md
-          echo "" >> build-report.md
-          echo "## Estructura del Proyecto" >> build-report.md
-          find . -type f -name "*.php" | wc -l | xargs echo "Total archivos PHP:" >> build-report.md
+          {
+            echo "# Reporte de Build"
+            echo "- Fecha UTC: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Branch: ${{ github.ref }}"
+            echo "- Archivos PHP: $(find . -type f -name '*.php' -not -path './vendor/*' | wc -l | tr -d ' ')"
+          } > build-report.md
           cat build-report.md
-      
-      - name: Upload build report
+
+      - name: Subir reporte de build
         uses: actions/upload-artifact@v4
         with:
           name: build-report
           path: build-report.md
+          retention-days: 7
 
-  # Job 7: Notificación (opcional)
   notify:
-    name: Notification
+    name: Pipeline Summary
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [ code-quality, security-scan, database-tests, tests, build ]
     if: always()
-    
-    steps:
-      - name: Resumen del Pipeline
-        run: |
-          echo "## 🚀 Pipeline DevSecOps Completado" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Análisis de código completado" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Análisis de seguridad completado" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Pruebas de base de datos completadas" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Build validado" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
 
+    steps:
+      - name: Publicar estado real del pipeline
+        run: |
+          {
+            echo "## Resumen Real del Pipeline DevSecOps"
+            echo "- Code Quality & Static Analysis: \`${{ needs.code-quality.result }}\`"
+            echo "- Security Analysis (SAST & Audit): \`${{ needs.security-scan.result }}\`"
+            echo "- Database Schema & Idempotency: \`${{ needs.database-tests.result }}\`"
+            echo "- PHPUnit Unit & Integration Tests: \`${{ needs.tests.result }}\`"
+            echo "- Build & Structure Validation: \`${{ needs.build.result }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

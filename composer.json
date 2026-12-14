@@ -10,24 +10,19 @@
         }
     ],
     "require": {
-        "php": ">=7.4",
+        "php": ">=8.0",
         "ext-pdo": "*",
         "ext-pdo_pgsql": "*"
     },
     "require-dev": {
-        "squizlabs/php_codesniffer": "^3.7",
         "phpstan/phpstan": "^1.10",
-        "phpunit/phpunit": "^9.5"
-    },
-    "autoload": {
-        "psr-4": {
-            "App\\": "src/"
-        }
+        "phpunit/phpunit": "^9.5",
+        "squizlabs/php_codesniffer": "^3.7"
     },
     "scripts": {
         "test": "phpunit",
-        "lint": "phpcs --standard=PSR12 --extensions=php config/ models/ controllers/",
-        "analyse": "phpstan analyse --level=5 config/ models/ controllers/",
+        "lint": "phpcs",
+        "analyse": "phpstan analyse",
         "security": "composer audit"
     },
     "config": {
@@ -35,4 +30,3 @@
         "sort-packages": true
     }
 }
-

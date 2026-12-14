@@ -2,82 +2,99 @@ name: Security Scan
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'feature/**' ]
   pull_request:
     branches: [ main, develop ]
   schedule:
-    # Ejecutar análisis de seguridad diariamente a las 2 AM UTC
     - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   security-analysis:
     name: Deep Security Analysis
     runs-on: ubuntu-latest
-    
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
     steps:
-      - name: Checkout código
+      - name: Checkout código (historial completo para detección de secretos)
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
+        with:
+          fetch-depth: 0
+
+      - name: Configurar PHP 8.1
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo, pdo_pgsql
-      
-      - name: Análisis de vulnerabilidades con Snyk
-        uses: snyk/actions/php@master
-        continue-on-error: true
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high
-      
-      - name: Buscar secretos expuestos
+          extensions: pdo, pdo_pgsql, mbstring
+
+      - name: Instalar dependencias Composer
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Auditoría de dependencias Composer (bloqueante)
+        run: |
+          set -euo pipefail
+          composer audit --format=json > security-audit.json
+          cat security-audit.json
+
+      - name: Buscar secretos verificados con TruffleHog (bloqueante)
         uses: trufflesecurity/trufflehog@main
         with:
           path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
-        continue-on-error: true
-      
-      - name: Análisis de dependencias
+          extra_args: --only-verified
+
+      - name: Análisis de vulnerabilidades con Snyk (cuando SNYK_TOKEN está configurado)
+        if: ${{ env.SNYK_TOKEN != '' }}
+        uses: snyk/actions/php@master
+        with:
+          args: --severity-threshold=high
+
+      - name: Registrar estado real de Snyk si no existe SNYK_TOKEN
+        if: ${{ env.SNYK_TOKEN == '' }}
         run: |
-          if [ -f composer.json ]; then
-            composer audit --format=json > security-audit.json || true
-            if [ -f security-audit.json ]; then
-              echo "📊 Resultados del análisis de seguridad:"
-              cat security-audit.json
-            fi
-          fi
-      
-      - name: Verificar configuración de seguridad
+          echo "AVISO: SNYK_TOKEN no está configurado en los secretos del repositorio; el escaneo Snyk no fue ejecutado (NO se marca como aprobado)."
+
+      - name: Verificar ausencia de secretos hardcodeados en config/ y database/ (bloqueante)
         run: |
-          echo "🔒 Verificando configuración de seguridad..."
-          
-          # Verificar que no haya credenciales hardcodeadas
-          if grep -r "password.*=.*['\"].*['\"]" --include="*.php" config/ | grep -v "//\|#"; then
-            echo "⚠️ Posibles credenciales hardcodeadas encontradas"
+          set -euo pipefail
+          if grep -rniE -- '(db_pass|password|secret|api_key|token)\s*=\s*["'\''][^"'\'']+["'\'']' config/ \
+            | grep -vE 'Env::get|getBool|SESSION_NAME|GYMSESSID|csrf_token|^\s*(//|\*|#)'; then
+            echo "ERROR: Posibles credenciales hardcodeadas detectadas en config/."
             exit 1
           fi
-          
-          # Verificar uso de HTTPS en producción
-          echo "✅ Verificaciones de seguridad completadas"
-      
-      - name: Generar reporte de seguridad
+          if [ -f .env ]; then
+            echo "ERROR: Se detectó un archivo .env versionado en el repositorio."
+            exit 1
+          fi
+          echo "Verificación de configuración de seguridad aprobada."
+
+      - name: Generar reporte real de seguridad
         run: |
-          echo "# Reporte de Seguridad" > security-report.md
-          echo "Fecha: $(date)" >> security-report.md
-          echo "" >> security-report.md
-          echo "## Verificaciones Realizadas" >> security-report.md
-          echo "- ✅ Análisis de vulnerabilidades" >> security-report.md
-          echo "- ✅ Búsqueda de secretos expuestos" >> security-report.md
-          echo "- ✅ Verificación de dependencias" >> security-report.md
-          echo "- ✅ Verificación de configuración" >> security-report.md
+          {
+            echo "# Reporte de Seguridad"
+            echo "- Fecha UTC: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            echo "- Commit: ${{ github.sha }}"
+            echo ""
+            echo "## Resultados por Control"
+            echo "- Composer Audit: ejecutado y aprobado (bloqueante)"
+            echo "- TruffleHog (secretos verificados): ejecutado y aprobado (bloqueante)"
+            if [ -n "${SNYK_TOKEN:-}" ]; then
+              echo "- Snyk (severidad high/critical): ejecutado y aprobado (bloqueante)"
+            else
+              echo "- Snyk: NO EJECUTADO (requiere configurar secret SNYK_TOKEN en GitHub; no cuenta como aprobado)"
+            fi
+            echo "- Verificación de secretos en config/ y ausencia de .env: ejecutado y aprobado (bloqueante)"
+          } > security-report.md
           cat security-report.md
-      
-      - name: Upload security report
+
+      - name: Subir reporte de seguridad
         uses: actions/upload-artifact@v4
         with:
           name: security-report
-          path: security-report.md
-
+          path: |
+            security-report.md
+            security-audit.json
+          retention-days: 7

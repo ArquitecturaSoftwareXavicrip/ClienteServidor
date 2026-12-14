@@ -1,74 +1,70 @@
-name: Deploy
+name: Deploy Package
 
 on:
-  push:
+  workflow_run:
+    workflows: [ 'CI/CD Pipeline - DevSecOps' ]
+    types: [ completed ]
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
-    name: Deploy to Production
+  package:
+    name: Build Deployment Package (Arquitectura A)
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
-      
-      - name: Configurar PHP
+
+      - name: Configurar PHP 8.1
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo, pdo_pgsql
-      
-      - name: Validar antes de deploy
+          extensions: pdo, pdo_pgsql, mbstring
+
+      - name: Verificar sintaxis PHP y ausencia de .env antes de empaquetar (bloqueante)
         run: |
-          echo "🔍 Validando código antes del deploy..."
-          find . -name "*.php" -not -path "./vendor/*" -exec php -l {} \;
-      
-      - name: Crear paquete de deploy
-        run: |
-          echo "📦 Creando paquete de deploy..."
-          
-          # Verificar que los directorios existen
-          echo "Verificando estructura del proyecto..."
-          ls -la
-          
-          # Crear directorio de deploy
-          mkdir -p deploy
-          
-          # Copiar directorios solo si existen
-          [ -d "config" ] && cp -r config deploy/ || echo "⚠️ Directorio config no encontrado"
-          [ -d "models" ] && cp -r models deploy/ || echo "⚠️ Directorio models no encontrado"
-          [ -d "controllers" ] && cp -r controllers deploy/ || echo "⚠️ Directorio controllers no encontrado"
-          [ -d "views" ] && cp -r views deploy/ || echo "⚠️ Directorio views no encontrado"
-          [ -d "public" ] && cp -r public deploy/ || echo "⚠️ Directorio public no encontrado"
-          [ -d "database" ] && cp -r database deploy/ || echo "⚠️ Directorio database no encontrado"
-          
-          # Verificar que se copiaron archivos
-          if [ -z "$(ls -A deploy)" ]; then
-            echo "❌ Error: No se copiaron archivos al directorio deploy"
+          set -euo pipefail
+          if [ -f .env ]; then
+            echo "ERROR: No se permite empaquetar un archivo .env con secretos."
             exit 1
           fi
-          
-          # Crear archivo tar
+          while IFS= read -r -d '' file; do
+            php -l "$file" >/dev/null
+          done < <(find . -name "*.php" -not -path "./vendor/*" -print0)
+
+      - name: Crear paquete deploy.tar.gz para Nodo 2 (sin secretos)
+        run: |
+          set -euo pipefail
+          rm -rf deploy deploy.tar.gz
+          mkdir -p deploy
+
+          for dir in config models controllers views public database; do
+            if [ ! -d "$dir" ]; then
+              echo "ERROR: Falta directorio obligatorio: $dir"
+              exit 1
+            fi
+            cp -r "$dir" deploy/
+          done
+
+          cp .env.example deploy/
+          cp deploy-servidor.sh deploy/
+          cp deploy-cliente.sh deploy/
+
+          rm -f deploy/.env deploy/.env.local deploy/config/.env
+
           tar -czf deploy.tar.gz deploy/
-          echo "✅ Paquete creado: deploy.tar.gz"
-          
-          # Mostrar contenido del paquete
-          echo "Contenido del paquete:"
-          tar -tzf deploy.tar.gz | head -20
-      
-      - name: Upload deployment package
+          tar -tzf deploy.tar.gz | head -n 40
+
+      - name: Subir artefacto de despliegue
         uses: actions/upload-artifact@v4
         with:
           name: deployment-package
           path: deploy.tar.gz
           retention-days: 7
-      
-      - name: Deploy notification
-        run: |
-          echo "🚀 Paquete de deploy listo"
-          echo "El paquete está disponible en los artifacts de GitHub Actions"
-          echo "Para desplegar manualmente, descarga deploy.tar.gz y extráelo en el servidor"
-

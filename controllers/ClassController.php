@@ -1,153 +1,263 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * Controlador de Clases
- * 
- * Este controlador maneja las peticiones HTTP del CLIENTE y coordina
- * la comunicación entre la VISTA (cliente) y el MODELO (servidor).
+ * Controlador de Clases (integrado con Instructores según ADR-003).
  */
+class ClassController
+{
+    private ClassModel $classModel;
+    private Instructor $instructorModel;
 
-require_once __DIR__ . '/../models/Class.php';
-
-class ClassController {
-    private $classModel;
-    
-    public function __construct() {
-        $this->classModel = new ClassModel();
+    public function __construct(?ClassModel $classModel = null, ?Instructor $instructorModel = null)
+    {
+        $this->classModel = $classModel ?? new ClassModel();
+        $this->instructorModel = $instructorModel ?? new Instructor();
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para listar clases
+     * Lista todas las clases registradas.
      */
-    public function index() {
-        // SERVIDOR: Obtiene datos de la base de datos
+    public function index(): void
+    {
+        Auth::requirePermission('class', 'index');
         $classes = $this->classModel->getAll();
-        
-        // SERVIDOR: Genera respuesta HTML para el CLIENTE
-        require_once __DIR__ . '/../views/classes/index.php';
+        require __DIR__ . '/../views/classes/index.php';
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para mostrar formulario de creación
+     * Muestra el formulario para crear una clase.
      */
-    public function create() {
+    public function create(): void
+    {
+        Auth::requirePermission('class', 'create');
+        $instructors = $this->instructorModel->getActive();
         $errors = [];
-        require_once __DIR__ . '/../views/classes/create.php';
+        $formData = [
+            'name' => '',
+            'instructor_id' => '',
+            'instructor' => '',
+            'schedule_time' => '',
+            'schedule_days' => '',
+            'capacity' => '',
+            'description' => '',
+        ];
+        require __DIR__ . '/../views/classes/create.php';
     }
-    
+
     /**
-     * Maneja la petición POST del CLIENTE para crear una nueva clase
+     * Registra una nueva clase (POST + CSRF).
      */
-    public function store() {
-        // SERVIDOR: Valida datos recibidos del CLIENTE
-        $errors = $this->validate($_POST);
-        
-        if (empty($errors)) {
-            // SERVIDOR: Guarda en base de datos
-            $id = $this->classModel->create($_POST);
-            
-            // SERVIDOR: Redirige al CLIENTE
-            header('Location: /index.php?controller=class&action=index&success=created');
-            exit;
+    public function store(): void
+    {
+        Auth::requirePermission('class', 'store');
+        Security::requirePostAndCsrf();
+
+        $instructors = $this->instructorModel->getActive();
+        $rawInput = $this->extractFormData();
+        [$errors, $sanitized] = $this->validate($rawInput);
+
+        if (empty($errors) && $sanitized !== null) {
+            $this->classModel->create($sanitized);
+            Security::setFlash('success', 'Clase creada exitosamente.');
+            Security::redirect('/index.php?controller=class&action=index');
         }
-        
-        // SERVIDOR: Devuelve formulario con errores al CLIENTE
-        require_once __DIR__ . '/../views/classes/create.php';
+
+        $formData = $rawInput;
+        require __DIR__ . '/../views/classes/create.php';
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para mostrar formulario de edición
+     * Muestra el formulario para editar una clase.
      */
-    public function edit() {
-        $id = $_GET['id'] ?? null;
-        
-        if (!$id) {
-            header('Location: /index.php?controller=class&action=index&error=not_found');
-            exit;
+    public function edit(): void
+    {
+        Auth::requirePermission('class', 'edit');
+        $id = Validator::positiveInt($_GET['id'] ?? null);
+
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de clase inválido.');
+            Security::redirect('/index.php?controller=class&action=index');
         }
-        
-        // SERVIDOR: Obtiene datos de la clase
+
         $class = $this->classModel->getById($id);
-        
-        if (!$class) {
-            header('Location: /index.php?controller=class&action=index&error=not_found');
-            exit;
+        if (!is_array($class)) {
+            Security::setFlash('error', 'Clase no encontrada.');
+            Security::redirect('/index.php?controller=class&action=index');
         }
-        
+
+        $instructors = $this->instructorModel->getAll();
         $errors = [];
-        require_once __DIR__ . '/../views/classes/edit.php';
+        $formData = [
+            'id' => (int) $class['id'],
+            'name' => (string) $class['name'],
+            'instructor_id' => isset($class['instructor_id']) ? (string) $class['instructor_id'] : '',
+            'instructor' => (string) $class['instructor'],
+            'schedule_time' => substr((string) $class['schedule_time'], 0, 5),
+            'schedule_days' => (string) $class['schedule_days'],
+            'capacity' => (string) $class['capacity'],
+            'description' => (string) ($class['description'] ?? ''),
+        ];
+        require __DIR__ . '/../views/classes/edit.php';
     }
-    
+
     /**
-     * Maneja la petición POST del CLIENTE para actualizar una clase
+     * Actualiza una clase existente (POST + CSRF).
      */
-    public function update() {
-        $id = $_POST['id'] ?? null;
-        
-        if (!$id) {
-            header('Location: /index.php?controller=class&action=index&error=not_found');
-            exit;
+    public function update(): void
+    {
+        Auth::requirePermission('class', 'update');
+        Security::requirePostAndCsrf();
+
+        $id = Validator::positiveInt($_POST['id'] ?? null);
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de clase inválido.');
+            Security::redirect('/index.php?controller=class&action=index');
         }
-        
-        // SERVIDOR: Valida datos del CLIENTE
-        $errors = $this->validate($_POST);
-        
-        if (empty($errors)) {
-            // SERVIDOR: Actualiza en base de datos
-            $this->classModel->update($id, $_POST);
-            
-            // SERVIDOR: Redirige al CLIENTE
-            header('Location: /index.php?controller=class&action=index&success=updated');
-            exit;
+
+        $existing = $this->classModel->getById($id);
+        if (!is_array($existing)) {
+            Security::setFlash('error', 'Clase no encontrada.');
+            Security::redirect('/index.php?controller=class&action=index');
         }
-        
-        // SERVIDOR: Devuelve formulario con errores
-        $class = $this->classModel->getById($id);
-        require_once __DIR__ . '/../views/classes/edit.php';
+
+        $instructors = $this->instructorModel->getAll();
+        $rawInput = $this->extractFormData();
+        $rawInput['id'] = $id;
+        [$errors, $sanitized] = $this->validate($rawInput);
+
+        if (empty($errors) && $sanitized !== null) {
+            $this->classModel->update($id, $sanitized);
+            Security::setFlash('success', 'Clase actualizada exitosamente.');
+            Security::redirect('/index.php?controller=class&action=index');
+        }
+
+        $formData = $rawInput;
+        require __DIR__ . '/../views/classes/edit.php';
     }
-    
+
     /**
-     * Maneja la petición GET del CLIENTE para eliminar una clase
+     * Elimina una clase exclusivamente mediante POST + CSRF.
      */
-    public function delete() {
-        $id = $_GET['id'] ?? null;
-        
-        if ($id) {
-            // SERVIDOR: Elimina de la base de datos
-            $this->classModel->delete($id);
-            header('Location: /index.php?controller=class&action=index&success=deleted');
+    public function delete(): void
+    {
+        Auth::requirePermission('class', 'delete');
+        Security::requirePostAndCsrf();
+
+        $id = Validator::positiveInt($_POST['id'] ?? null);
+        if ($id === null) {
+            Security::setFlash('error', 'Identificador de clase inválido.');
+            Security::redirect('/index.php?controller=class&action=index');
+        }
+
+        $existing = $this->classModel->getById($id);
+        if (!is_array($existing)) {
+            Security::setFlash('error', 'Clase no encontrada.');
+            Security::redirect('/index.php?controller=class&action=index');
+        }
+
+        $this->classModel->delete($id);
+        Security::setFlash('success', 'Clase eliminada exitosamente.');
+        Security::redirect('/index.php?controller=class&action=index');
+    }
+
+    /**
+     * Extrae y normaliza los campos del formulario de clases.
+     *
+     * @return array<string, mixed>
+     */
+    private function extractFormData(): array
+    {
+        return [
+            'name' => Validator::trimmedString($_POST['name'] ?? ''),
+            'instructor_id' => Validator::trimmedString($_POST['instructor_id'] ?? ''),
+            'instructor' => Validator::trimmedString($_POST['instructor'] ?? ''),
+            'schedule_time' => Validator::trimmedString($_POST['schedule_time'] ?? ''),
+            'schedule_days' => Validator::trimmedString($_POST['schedule_days'] ?? ''),
+            'capacity' => Validator::trimmedString($_POST['capacity'] ?? ''),
+            'description' => Validator::trimmedString($_POST['description'] ?? ''),
+        ];
+    }
+
+    /**
+     * Valida y resuelve la relación con instructores (ADR-003).
+     *
+     * @param array<string, mixed> $data
+     * @return array{0: array<string, string>, 1: ?array{
+     *     name: string,
+     *     instructor: string,
+     *     instructor_id: ?int,
+     *     schedule_time: string,
+     *     schedule_days: string,
+     *     capacity: int,
+     *     description: ?string
+     * }}
+     */
+    private function validate(array $data): array
+    {
+        $errors = [];
+
+        $name = (string) ($data['name'] ?? '');
+        if (!Validator::lengthBetween($name, 2, 100)) {
+            $errors['name'] = 'El nombre de la clase es requerido (2 a 100 caracteres).';
+        }
+
+        $instructorId = null;
+        $instructorName = '';
+        $rawInstructorId = (string) ($data['instructor_id'] ?? '');
+        if ($rawInstructorId === '') {
+            $errors['instructor_id'] = 'Debe seleccionar un instructor registrado.';
         } else {
-            header('Location: /index.php?controller=class&action=index&error=delete_failed');
+            $parsedId = Validator::positiveInt($rawInstructorId);
+            if ($parsedId === null) {
+                $errors['instructor_id'] = 'El instructor seleccionado no es válido.';
+            } else {
+                $instructorRecord = $this->instructorModel->getById($parsedId);
+                if (!is_array($instructorRecord)) {
+                    $errors['instructor_id'] = 'El instructor seleccionado no existe.';
+                } else {
+                    $instructorId = $parsedId;
+                    $instructorName = (string) $instructorRecord['name'];
+                }
+            }
         }
-        exit;
-    }
-    
-    /**
-     * SERVIDOR: Valida los datos recibidos del CLIENTE
-     */
-    private function validate($data) {
-        $errors = [];
-        
-        if (empty($data['name'])) {
-            $errors['name'] = 'El nombre de la clase es requerido';
+
+        $scheduleTime = (string) ($data['schedule_time'] ?? '');
+        if (!Validator::isValidTime($scheduleTime)) {
+            $errors['schedule_time'] = 'El horario es requerido (formato HH:MM).';
         }
-        
-        if (empty($data['instructor'])) {
-            $errors['instructor'] = 'El instructor es requerido';
+
+        $scheduleDays = (string) ($data['schedule_days'] ?? '');
+        if (!Validator::lengthBetween($scheduleDays, 3, 50)) {
+            $errors['schedule_days'] = 'Los días de la semana son requeridos (3 a 50 caracteres).';
         }
-        
-        if (empty($data['schedule_time'])) {
-            $errors['schedule_time'] = 'El horario es requerido';
+
+        $capacity = Validator::positiveInt($data['capacity'] ?? null);
+        if ($capacity === null || $capacity > 500) {
+            $errors['capacity'] = 'La capacidad debe ser un número entero entre 1 y 500.';
         }
-        
-        if (empty($data['schedule_days'])) {
-            $errors['schedule_days'] = 'Los días de la semana son requeridos';
+
+        $description = (string) ($data['description'] ?? '');
+        if (strlen($description) > 1000) {
+            $errors['description'] = 'La descripción no puede superar los 1000 caracteres.';
         }
-        
-        if (empty($data['capacity']) || !is_numeric($data['capacity']) || $data['capacity'] <= 0) {
-            $errors['capacity'] = 'La capacidad debe ser un número mayor a 0';
+
+        if (!empty($errors) || $capacity === null) {
+            return [$errors, null];
         }
-        
-        return $errors;
+
+        return [
+            [],
+            [
+                'name' => $name,
+                'instructor' => $instructorName,
+                'instructor_id' => $instructorId,
+                'schedule_time' => $scheduleTime,
+                'schedule_days' => $scheduleDays,
+                'capacity' => $capacity,
+                'description' => $description,
+            ],
+        ];
     }
 }
-

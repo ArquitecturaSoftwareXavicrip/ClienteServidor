@@ -1,23 +1,23 @@
 <?xml version="1.0"?>
 <ruleset name="Gimnasio MVC">
-    <description>Coding standard para el proyecto Gimnasio</description>
-    
-    <!-- Directorios a analizar -->
+    <description>Coding standard PSR-12 para el proyecto Gimnasio</description>
+
     <file>config</file>
     <file>models</file>
     <file>controllers</file>
     <file>public/index.php</file>
-    
-    <!-- Excluir directorios -->
+    <file>tests</file>
+
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/node_modules/*</exclude-pattern>
-    
-    <!-- Estándar a usar -->
-    <rule ref="PSR12"/>
-    
-    <!-- Configuraciones adicionales -->
+
+    <!-- PSR-12 completo; se excluye únicamente MissingNamespace porque el proyecto
+         base utiliza clases MVC en namespace global cargadas por config/autoload.php -->
+    <rule ref="PSR12">
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+    </rule>
+
     <arg name="extensions" value="php"/>
     <arg name="colors"/>
     <arg name="report" value="full"/>
 </ruleset>
-

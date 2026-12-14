@@ -1,66 +1,64 @@
 /**
- * JavaScript - CLIENTE
- * 
- * Este código se ejecuta en el navegador del CLIENTE
- * para mejorar la experiencia del usuario (UX).
- * 
- * Nota: La validación principal se hace en el SERVIDOR.
- * Este código solo mejora la experiencia del usuario.
+ * JavaScript Vanilla — Mejoras de UX compatibles con SSR y CSP estricta.
+ *
+ * Toda validación crítica y autorización se ejecuta en el servidor PHP.
  */
 
-// CLIENTE: Mejora la experiencia al seleccionar tipo de membresía
-document.addEventListener('DOMContentLoaded', function() {
-    const membershipTypeSelect = document.getElementById('membership_type_id');
-    const amountInput = document.getElementById('amount');
-    
-    // Si estamos en la página de crear pago
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Autocompletado visual de monto al seleccionar tipo de membresía
+    var membershipTypeSelect = document.getElementById('membership_type_id');
+    var amountInput = document.getElementById('amount');
+
     if (membershipTypeSelect && amountInput) {
-        // CLIENTE: Actualiza automáticamente el monto cuando se selecciona un tipo
-        membershipTypeSelect.addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const price = selectedOption.getAttribute('data-price');
-            
+        membershipTypeSelect.addEventListener('change', function () {
+            var selectedOption = membershipTypeSelect.options[membershipTypeSelect.selectedIndex];
+            var price = selectedOption ? selectedOption.getAttribute('data-price') : null;
+
             if (price && !amountInput.value) {
                 amountInput.value = parseFloat(price).toFixed(2);
             }
         });
     }
-    
-    // CLIENTE: Auto-oculta mensajes de alerta después de 5 segundos
-    const alerts = document.querySelectorAll('.alert');
-    alerts.forEach(function(alert) {
-        setTimeout(function() {
-            alert.style.transition = 'opacity 0.5s';
-            alert.style.opacity = '0';
-            setTimeout(function() {
-                alert.remove();
-            }, 500);
-        }, 5000);
-    });
-    
-    // CLIENTE: Validación básica de formularios antes de enviar al SERVIDOR
-    const forms = document.querySelectorAll('form');
-    forms.forEach(function(form) {
-        form.addEventListener('submit', function(e) {
-            const requiredFields = form.querySelectorAll('[required]');
-            let isValid = true;
-            
-            requiredFields.forEach(function(field) {
-                if (!field.value.trim()) {
-                    isValid = false;
-                    field.classList.add('error');
-                } else {
-                    field.classList.remove('error');
-                }
-            });
-            
-            // CLIENTE: Previene envío si hay errores (mejora UX)
-            // Nota: El SERVIDOR también valida por seguridad
-            if (!isValid) {
-                e.preventDefault();
-                alert('Por favor, complete todos los campos requeridos');
+
+    // 2. Confirmación no intrusiva (sin onclick inline, compatible con CSP)
+    var confirmForms = document.querySelectorAll('form[data-confirm]');
+    confirmForms.forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            var message = form.getAttribute('data-confirm') || '¿Confirmas esta operación?';
+            if (!window.confirm(message)) {
+                event.preventDefault();
             }
         });
     });
-});
 
+    // 3. Mostrar / ocultar contraseña accesible (aria-pressed)
+    var toggleButtons = document.querySelectorAll('[data-toggle-password]');
+    toggleButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            var targetId = button.getAttribute('data-toggle-password');
+            if (!targetId) {
+                return;
+            }
+            var input = document.getElementById(targetId);
+            if (!input) {
+                return;
+            }
+            var isPassword = input.getAttribute('type') === 'password';
+            input.setAttribute('type', isPassword ? 'text' : 'password');
+            button.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+            button.textContent = isPassword ? 'Ocultar' : 'Mostrar';
+        });
+    });
+
+    // 4. Auto-ocultar alertas de éxito/info tras 6 segundos (conserva alertas de error/warning)
+    var transientAlerts = document.querySelectorAll('.alert-success, .alert-info');
+    transientAlerts.forEach(function (alertEl) {
+        window.setTimeout(function () {
+            alertEl.style.transition = 'opacity 0.5s';
+            alertEl.style.opacity = '0';
+            window.setTimeout(function () {
+                alertEl.remove();
+            }, 500);
+        }, 6000);
+    });
+});

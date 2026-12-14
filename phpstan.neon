@@ -1,12 +1,12 @@
 parameters:
     level: 5
+    bootstrapFiles:
+        - config/autoload.php
     paths:
         - config
         - models
         - controllers
+        - public/index.php
+        - tests
     excludePaths:
-        - */vendor/*
-    checkMissingIterableValueType: false
-    checkGenericClassInNonGenericObjectType: false
-
- 
+        - vendor

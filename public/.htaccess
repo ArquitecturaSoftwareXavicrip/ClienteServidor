@@ -1,18 +1,22 @@
-# Configuración Apache para el proyecto
-# Este archivo permite URLs limpias y redirige todas las peticiones a index.php
+# Configuración Apache para entornos locales (producción dos nodos usa Nginx)
+Options -Indexes
 
-RewriteEngine On
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
 
-# Si el archivo o directorio existe, servirlo directamente
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-
-# Redirigir todo lo demás a index.php
-RewriteRule ^(.*)$ index.php [QSA,L]
-
-# Prevenir acceso directo a archivos de configuración
-<FilesMatch "^(config|models|controllers|views)">
-    Order allow,deny
-    Deny from all
+# Bloquear acceso a archivos ocultos o sensibles
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
 </FilesMatch>
 
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
