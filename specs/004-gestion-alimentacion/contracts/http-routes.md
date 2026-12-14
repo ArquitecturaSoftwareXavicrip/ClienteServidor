@@ -8,7 +8,7 @@ Todas las peticiones del **CLIENTE** entran por `public/index.php` con `?control
 
 ## 1. Integración con Layout y Navegación
 
-- **Menú** (`views/layouts/header.php`): `<a href="/index.php?controller=diet&action=index" class="nav-link">Alimentación</a>`
+- **Menú y permisos**: el menú se genera por rol a partir de `Role::AVAILABLE_MODULES` (`models/Role.php`). El módulo se registra con `'diet' => 'Alimentación'`; solo los roles con el permiso `diet` (el Administrador, `*`) ven el enlace y pueden usar las rutas `?controller=diet`. Sin sesión, el router redirige al login.
 - **Mensajes globales** ya existentes (se reutilizan): `success=created|updated|deleted`, `error=not_found|delete_failed`. No se requieren mensajes nuevos.
 - **Visibilidad**: solo las acciones de la tabla siguiente son `public`; los auxiliares (`validatePlan`, `buildWeeklyGrid`, `redirect`, ...) son `private`.
 

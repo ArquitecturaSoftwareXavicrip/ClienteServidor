@@ -68,12 +68,14 @@ models/
 controllers/
 └── DietController.php           # Crear: acciones de planes y comidas, validación, cuadro semanal
 
+models/
+└── Role.php                     # Modificar: registrar 'diet' => 'Alimentación' en AVAILABLE_MODULES (menú y permisos por rol)
+
 public/
 ├── index.php                    # Modificar: registrar 'diet' => 'DietController'
 └── assets/css/style.css         # Modificar: .table-scroll, .diet-grid, .meal-cell, .kcal-over
 
 views/
-├── layouts/header.php           # Modificar: enlace "Alimentación"
 └── diet/
     ├── index.php                # Crear: listado, filtros y acciones
     ├── create.php               # Crear: alta de plan

@@ -21,7 +21,7 @@ description: "Lista de tareas ordenadas por dependencias para implementar Gesti�
 ## Phase 1: Setup (Shared Infrastructure)
 
 - [X] T001 Registrar `'diet' => 'DietController'` en el mapa `$controllers` de `public/index.php`, conservando las entradas existentes (`service`, `locker`, ...) y la coma final correcta
-- [X] T002 [P] Agregar el enlace `"Alimentación"` hacia `/index.php?controller=diet&action=index` en `views/layouts/header.php`
+- [X] T002 [P] Registrar `'diet' => 'Alimentación'` en `Role::AVAILABLE_MODULES` de `models/Role.php` para que el módulo aparezca en el menú dinámico por rol y en la gestión de permisos _(tras integrar el módulo de accesos de `main`; antes era un enlace fijo en `views/layouts/header.php`)_
 - [X] T003 [P] Agregar estilos acotados (`.table-scroll`, `.diet-grid`, `.meal-cell`, `.kcal-over`) reutilizando las variables CSS existentes en `public/assets/css/style.css`
 
 ---
