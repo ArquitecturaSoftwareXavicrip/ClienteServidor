@@ -1,10 +1,11 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Autoloader centralizado compatible con PSR-12 y sistemas Linux case-sensitive.
  */
+
+declare(strict_types=1);
+
 spl_autoload_register(static function (string $class): void {
     $basePath = dirname(__DIR__);
 

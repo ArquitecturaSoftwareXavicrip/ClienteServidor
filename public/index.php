@@ -13,12 +13,11 @@
 
 declare(strict_types=1);
 
-define('BASE_PATH', dirname(__DIR__));
-define('PUBLIC_PATH', __DIR__);
+$basePath = dirname(__DIR__);
 
-require_once BASE_PATH . '/config/autoload.php';
+require_once $basePath . '/config/autoload.php';
 
-Env::load(BASE_PATH . '/.env');
+Env::load($basePath . '/.env');
 
 if (Env::get('APP_ENV', 'production') !== 'development') {
     ini_set('display_errors', '0');

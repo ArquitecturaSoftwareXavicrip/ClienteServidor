@@ -16,6 +16,8 @@ jobs:
   security-analysis:
     name: Deep Security Analysis
     runs-on: ubuntu-latest
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
     steps:
       - name: Checkout código (historial completo para detección de secretos)
@@ -45,15 +47,13 @@ jobs:
           extra_args: --only-verified
 
       - name: Análisis de vulnerabilidades con Snyk (cuando SNYK_TOKEN está configurado)
-        if: ${{ secrets.SNYK_TOKEN != '' }}
+        if: ${{ env.SNYK_TOKEN != '' }}
         uses: snyk/actions/php@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           args: --severity-threshold=high
 
       - name: Registrar estado real de Snyk si no existe SNYK_TOKEN
-        if: ${{ secrets.SNYK_TOKEN == '' }}
+        if: ${{ env.SNYK_TOKEN == '' }}
         run: |
           echo "AVISO: SNYK_TOKEN no está configurado en los secretos del repositorio; el escaneo Snyk no fue ejecutado (NO se marca como aprobado)."
 
@@ -72,8 +72,6 @@ jobs:
           echo "Verificación de configuración de seguridad aprobada."
 
       - name: Generar reporte real de seguridad
-        env:
-          HAS_SNYK: ${{ secrets.SNYK_TOKEN != '' }}
         run: |
           {
             echo "# Reporte de Seguridad"
@@ -83,7 +81,7 @@ jobs:
             echo "## Resultados por Control"
             echo "- Composer Audit: ejecutado y aprobado (bloqueante)"
             echo "- TruffleHog (secretos verificados): ejecutado y aprobado (bloqueante)"
-            if [ "$HAS_SNYK" = "true" ]; then
+            if [ -n "${SNYK_TOKEN:-}" ]; then
               echo "- Snyk (severidad high/critical): ejecutado y aprobado (bloqueante)"
             else
               echo "- Snyk: NO EJECUTADO (requiere configurar secret SNYK_TOKEN en GitHub; no cuenta como aprobado)"
