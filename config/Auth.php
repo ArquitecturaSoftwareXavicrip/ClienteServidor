@@ -118,10 +118,10 @@ class Auth
                     '',
                     [
                         'expires' => time() - 42000,
-                        'path' => (string) ($params['path'] ?? '/'),
-                        'domain' => (string) ($params['domain'] ?? ''),
-                        'secure' => (bool) ($params['secure'] ?? false),
-                        'httponly' => (bool) ($params['httponly'] ?? true),
+                        'path' => $params['path'],
+                        'domain' => $params['domain'],
+                        'secure' => $params['secure'],
+                        'httponly' => $params['httponly'],
                         'samesite' => 'Lax',
                     ]
                 );
