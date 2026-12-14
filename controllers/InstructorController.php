@@ -8,7 +8,11 @@
 
 require_once __DIR__ . '/../models/Instructor.php';
 
+require_once __DIR__ . '/CsrfProtection.php';
+
 class InstructorController {
+    use CsrfProtection;
+
     private $instructorModel;
     
     public function __construct() {
@@ -23,6 +27,7 @@ class InstructorController {
         $instructors = $this->instructorModel->getAll();
         
         // SERVIDOR: Genera respuesta HTML para el CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/instructors/index.php';
     }
     
@@ -31,6 +36,7 @@ class InstructorController {
      */
     public function create() {
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/instructors/create.php';
     }
     
@@ -38,6 +44,9 @@ class InstructorController {
      * Maneja la petición POST del CLIENTE para crear un nuevo instructor
      */
     public function store() {
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('instructor');
+
         // SERVIDOR: Valida datos recibidos del CLIENTE
         $errors = $this->validate($_POST);
         
@@ -51,6 +60,7 @@ class InstructorController {
         }
         
         // SERVIDOR: Devuelve formulario con errores al CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/instructors/create.php';
     }
     
@@ -58,7 +68,7 @@ class InstructorController {
      * Maneja la petición GET del CLIENTE para mostrar formulario de edición
      */
     public function edit() {
-        $id = $_GET['id'] ?? null;
+        $id = $this->intParam($_GET['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=instructor&action=index&error=not_found');
@@ -74,6 +84,7 @@ class InstructorController {
         }
         
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/instructors/edit.php';
     }
     
@@ -81,7 +92,10 @@ class InstructorController {
      * Maneja la petición POST del CLIENTE para actualizar un instructor
      */
     public function update() {
-        $id = $_POST['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('instructor');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=instructor&action=index&error=not_found');
@@ -102,6 +116,7 @@ class InstructorController {
         
         // SERVIDOR: Devuelve formulario con errores
         $instructor = $this->instructorModel->getById($id);
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/instructors/edit.php';
     }
     
@@ -109,7 +124,10 @@ class InstructorController {
      * Maneja la petición GET del CLIENTE para eliminar un instructor
      */
     public function delete() {
-        $id = $_GET['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('instructor');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if ($id) {
             // SERVIDOR: Elimina de la base de datos

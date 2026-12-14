@@ -13,7 +13,11 @@
 
 require_once __DIR__ . '/../models/Member.php';
 
+require_once __DIR__ . '/CsrfProtection.php';
+
 class MemberController {
+    use CsrfProtection;
+
     private $memberModel;
     
     public function __construct() {
@@ -29,6 +33,7 @@ class MemberController {
         $members = $this->memberModel->getAll();
         
         // SERVIDOR: Genera respuesta HTML para el CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/members/index.php';
     }
     
@@ -38,6 +43,7 @@ class MemberController {
      */
     public function create() {
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/members/create.php';
     }
     
@@ -46,6 +52,9 @@ class MemberController {
      * El SERVIDOR procesa los datos y responde al CLIENTE
      */
     public function store() {
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('member');
+
         // SERVIDOR: Valida datos recibidos del CLIENTE
         $errors = $this->validate($_POST);
         
@@ -59,6 +68,7 @@ class MemberController {
         }
         
         // SERVIDOR: Devuelve formulario con errores al CLIENTE
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/members/create.php';
     }
     
@@ -66,7 +76,7 @@ class MemberController {
      * Maneja la petición GET del CLIENTE para mostrar formulario de edición
      */
     public function edit() {
-        $id = $_GET['id'] ?? null;
+        $id = $this->intParam($_GET['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=member&action=index&error=not_found');
@@ -82,6 +92,7 @@ class MemberController {
         }
         
         $errors = [];
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/members/edit.php';
     }
     
@@ -89,7 +100,10 @@ class MemberController {
      * Maneja la petición POST del CLIENTE para actualizar un miembro
      */
     public function update() {
-        $id = $_POST['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('member');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if (!$id) {
             header('Location: /index.php?controller=member&action=index&error=not_found');
@@ -110,6 +124,7 @@ class MemberController {
         
         // SERVIDOR: Devuelve formulario con errores
         $member = $this->memberModel->getById($id);
+        $csrfToken = $this->csrfToken();
         require_once __DIR__ . '/../views/members/edit.php';
     }
     
@@ -117,7 +132,10 @@ class MemberController {
      * Maneja la petición GET del CLIENTE para eliminar un miembro
      */
     public function delete() {
-        $id = $_GET['id'] ?? null;
+        // SERVIDOR: solo POST con token CSRF válido
+        $this->requireValidPost('member');
+
+        $id = $this->intParam($_POST['id'] ?? null);
         
         if ($id) {
             // SERVIDOR: Elimina de la base de datos
